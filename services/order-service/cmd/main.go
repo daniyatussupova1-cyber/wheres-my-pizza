@@ -5,9 +5,9 @@ import (
 	"log/slog"
 	"os"
 
-	"wheres-my-pizza/internal/config"
-	"wheres-my-pizza/internal/infrastructure/postgres"
-	"wheres-my-pizza/internal/logger"
+	"order-service/internal/config"
+	"order-service/internal/infrastructure/postgres"
+	"order-service/internal/logger"
 )
 
 func main() {
@@ -24,9 +24,12 @@ func main() {
 	repos, err := postgres.New(dsn)
 	if err != nil {
 		log.Error("init storage error", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
+		os.Exit(1)
 	}
 
 	_ = repos
+
+	log.Info("Everything is work")
 
 	// TODO: init Message Queue Systems: RabbitMQ
 
