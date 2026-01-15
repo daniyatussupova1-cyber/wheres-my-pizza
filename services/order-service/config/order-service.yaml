@@ -3,7 +3,7 @@ env: dev
 
 # Database Configuration
 database:
-  host: localhost
+  host: db
   port: 5432
   user: restaurant_user
   password: restaurant_pass
