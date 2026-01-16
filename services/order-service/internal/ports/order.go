@@ -1,3 +1,6 @@
 package ports
 
-type OrderRepository interface{}
+type OrderRepository interface {
+	// CreateOrder() error
+	// GetOrderById(id string)
+}
