@@ -5,11 +5,12 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"os"
+
 	"order-service/internal/config"
 	"order-service/internal/infrastructure/postgres"
 	"order-service/internal/infrastructure/rabbitmq"
 	"order-service/internal/logger"
-	"os"
 )
 
 func main() {

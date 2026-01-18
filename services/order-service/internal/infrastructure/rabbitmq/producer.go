@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"order-service/internal/ports"
+	"sync"
 	"time"
+
+	"order-service/internal/ports"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 )
@@ -18,6 +20,8 @@ type Producer struct {
 	conn *amqp.Connection
 	ch   *amqp.Channel
 
+	mu sync.RWMutex
+
 	closeCh chan *amqp.Error
 }
 
@@ -25,7 +29,6 @@ const exchangeName = "orders_topic"
 
 func New(url string, log *slog.Logger) (ports.Producer, error) {
 	const op = "infrastructure.rabbitmq.New"
-
 	p := &Producer{
 		url: url,
 		log: log,
@@ -35,27 +38,30 @@ func New(url string, log *slog.Logger) (ports.Producer, error) {
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 
-	go p.reconnectLoop()
+	go p.reconnect()
 
 	return p, nil
 }
 
-func (p *Producer) reconnectLoop() {
-	for err := range p.closeCh {
+func (p *Producer) reconnect() {
+	for {
+		err, ok := <-p.closeCh
+		if !ok {
+			return
+		}
+
 		if err != nil {
-			p.log.Error("rabbitmq connection lost, reconnecting...")
+			p.log.Error("rabbitmq connection lost", slog.Any("error", err))
 		}
 
 		for {
 			if err := p.connect(); err != nil {
-				p.log.Error("reconnect failed: ", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
+				p.log.Error("reconnect failed:", slog.Any("error", err))
 				time.Sleep(5 * time.Second)
 				continue
 			}
-
-			p.log.Debug("rabbitmq reconnected")
+			p.log.Info("rabbitmq reconnected")
 			break
-
 		}
 	}
 }
@@ -74,7 +80,7 @@ func (p *Producer) connect() error {
 		return fmt.Errorf("%s: %w", op, err)
 	}
 
-	err = ch.ExchangeDeclare(
+	if err := ch.ExchangeDeclare(
 		exchangeName,
 		"topic",
 		true,
@@ -82,32 +88,30 @@ func (p *Producer) connect() error {
 		false,
 		false,
 		nil,
-	)
-	if err != nil {
+	); err != nil {
 		ch.Close()
 		conn.Close()
 		return fmt.Errorf("%s: %w", op, err)
 	}
 
+	p.mu.Lock()
 	p.conn = conn
 	p.ch = ch
 	p.closeCh = make(chan *amqp.Error)
-
 	p.conn.NotifyClose(p.closeCh)
+	p.mu.Unlock()
 
 	return nil
 }
 
 func (p *Producer) Close() error {
 	if p.ch != nil {
-		err := p.ch.Close()
-		if err != nil {
+		if err := p.ch.Close(); err != nil {
 			return err
 		}
 	}
 	if p.conn != nil {
-		err := p.conn.Close()
-		if err != nil {
+		if err := p.conn.Close(); err != nil {
 			return err
 		}
 	}
@@ -115,10 +119,13 @@ func (p *Producer) Close() error {
 }
 
 func (p *Producer) PublishToKitchen(ctx context.Context, order_type string, priority int, body []byte) error {
-	if p.ch == nil {
+	p.mu.RLock()
+	ch := p.ch
+	p.mu.RUnlock()
+	if ch == nil {
 		return fmt.Errorf("rabbitmq channel not ready")
 	}
-	return p.ch.PublishWithContext(
+	return ch.PublishWithContext(
 		ctx,
 		exchangeName,
 		fmt.Sprintf("kitchen.%s.%d", order_type, priority),
