@@ -5,14 +5,11 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
-	"os"
-
 	"order-service/internal/config"
 	"order-service/internal/infrastructure/postgres"
 	"order-service/internal/infrastructure/rabbitmq"
 	"order-service/internal/logger"
-
-	amqp "github.com/rabbitmq/amqp091-go"
+	"os"
 )
 
 func main() {
@@ -40,13 +37,10 @@ func main() {
 	_ = repos
 
 	// TODO: init Message Queue Systems: RabbitMQ
-	conn, err := amqp.Dial("amqp://guest:guest@localhost:5672/")
-	if err != nil {
-		log.Error("field connect to rabbitmq", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
-		os.Exit(1)
-	}
+	url := fmt.Sprintf("amqp://%s:%s@%s:%d/",
+		cfg.RabbitMQ.User, cfg.RabbitMQ.Pass, cfg.RabbitMQ.Host, cfg.RabbitMQ.Port)
 
-	producer, err := rabbitmq.New(conn)
+	producer, err := rabbitmq.New(url, log)
 	if err != nil {
 		log.Error("field to create producer", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
 		os.Exit(1)
