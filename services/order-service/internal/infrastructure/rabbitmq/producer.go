@@ -4,10 +4,9 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"order-service/internal/ports"
 	"sync"
 	"time"
-
-	"order-service/internal/ports"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 )

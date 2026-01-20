@@ -1,16 +1,18 @@
 package main
 
 import (
-	"context"
 	"flag"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 
 	"order-service/internal/config"
 	"order-service/internal/infrastructure/postgres"
 	"order-service/internal/infrastructure/rabbitmq"
 	"order-service/internal/logger"
+
+	httphandler "order-service/internal/handler/http"
 )
 
 func main() {
@@ -28,7 +30,8 @@ func main() {
 	log.Info("service_started")
 
 	dsn := fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=disable", cfg.PostgresConfig.User, cfg.PostgresConfig.Pass, cfg.PostgresConfig.Host, cfg.PostgresConfig.Port, cfg.PostgresConfig.DB)
-	// TODO: init storage: postgres
+
+	// TODO: write CRUD
 	repos, err := postgres.New(dsn)
 	if err != nil {
 		log.Error("init storage error", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
@@ -37,7 +40,6 @@ func main() {
 
 	_ = repos
 
-	// TODO: init Message Queue Systems: RabbitMQ
 	url := fmt.Sprintf("amqp://%s:%s@%s:%d/",
 		cfg.RabbitMQ.User, cfg.RabbitMQ.Pass, cfg.RabbitMQ.Host, cfg.RabbitMQ.Port)
 
@@ -47,17 +49,26 @@ func main() {
 		os.Exit(1)
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	_ = producer
 
-	err = producer.PublishToKitchen(ctx, "take_out", 1, []byte("Hello from order service"))
-	if err != nil {
-		log.Error("field to publish message", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
+	// TODO: init service
+
+	// TODO: write handler
+	hdl := httphandler.New(log)
+
+	addr := fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port)
+	server := http.Server{
+		Handler:      hdl.Router(),
+		Addr:         addr,
+		IdleTimeout:  cfg.IdleTimeout,
+		WriteTimeout: cfg.WriteTimeout,
+		ReadTimeout:  cfg.ReadTimeout,
 	}
 
-	log.Info("Everything is work")
-
-	// TODO: init roter
-
-	// TODO: start server
+	// TODO: add gracefull shutdown
+	log.Info("server started", slog.Any("port", cfg.Server.Port))
+	err = server.ListenAndServe()
+	if err != nil {
+		log.Error("server error", slog.Any("error", err))
+	}
 }
