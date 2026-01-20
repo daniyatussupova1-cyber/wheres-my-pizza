@@ -84,6 +84,10 @@ func (h *Handler) ValidateRequest(req RequestOrder) bool {
 		return false
 	}
 
+	if utf8.RuneCountInString(req.CustomerName) < 1 || utf8.RuneCountInString(req.CustomerName) > 100 {
+		return false
+	}
+
 	if !order_type[req.OrderType] {
 		return false
 	}
