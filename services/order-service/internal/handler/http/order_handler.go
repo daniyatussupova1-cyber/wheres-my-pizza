@@ -62,15 +62,23 @@ func (h *Handler) Router() *http.ServeMux {
 }
 
 func (h *Handler) OrderHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		json.NewEncoder(w).Encode(map[string]string{"error": http.StatusText(http.StatusMethodNotAllowed)})
+		return
+	}
+
 	var req RequestOrder
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
+	defer r.Body.Close()
 
 	valid, errMesssage := h.ValidateRequest(req)
 	if !valid {
+		w.WriteHeader(http.StatusBadRequest)
 		json.NewEncoder(w).Encode(map[string]string{"error": errMesssage})
 		return
 	}
@@ -112,7 +120,7 @@ func (h *Handler) ValidateRequest(req RequestOrder) (bool, string) {
 		}
 	case dine_in:
 		if req.DeliveryAddress != "" {
-			return false, "must not be present table_number"
+			return false, "must not be present delivery_address"
 		}
 		if req.TableNumber < 1 || req.TableNumber > 100 {
 			return false, "table_number must be between 1 and 100"
