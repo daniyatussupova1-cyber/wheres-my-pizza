@@ -26,7 +26,7 @@ type RequestOrder struct {
 type Items struct {
 	Name     string  `json:"name"`
 	Quantity int     `json:"quantity"`
-	Price    float32 `json:"price"`
+	Price    float64 `json:"price"`
 }
 
 const (
