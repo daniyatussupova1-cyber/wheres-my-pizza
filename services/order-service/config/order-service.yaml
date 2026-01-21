@@ -18,8 +18,8 @@ rabbitmq:
 
 # Server Configuration
 http:
-  host: localhost
-  port: 3000
+  host: 0.0.0.0
+  port: 8080
   idleTimeout: 60s
   readTimeout: 4s
   writeTimeout: 10s
