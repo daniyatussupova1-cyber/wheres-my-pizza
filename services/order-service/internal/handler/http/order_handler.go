@@ -2,49 +2,16 @@ package httphandler
 
 import (
 	"encoding/json"
-	"fmt"
+	"errors"
 	"log/slog"
+	"math"
 	"net/http"
-	"regexp"
-	"unicode/utf8"
+	"order-service/internal/entity"
 )
 
 type Handler struct {
 	log *slog.Logger
 	// srv service
-}
-
-type RequestOrder struct {
-	CustomerName    string `json:"customer_name"`
-	OrderType       string `json:"order_type"`
-	DeliveryAddress string `json:"delivery_address,omitempty"`
-	TableNumber     int    `json:"table_number,omitempty"`
-
-	Items []Items `json:"items"`
-}
-
-type Items struct {
-	Name     string  `json:"name"`
-	Quantity int     `json:"quantity"`
-	Price    float64 `json:"price"`
-}
-
-const (
-	takeout  = "takeout"
-	delivery = "delivery"
-	dine_in  = "dine_in"
-)
-
-var order_type map[string]bool = map[string]bool{
-	takeout:  true,
-	delivery: true,
-	dine_in:  true,
-}
-
-var customerNameRegex = regexp.MustCompile("^[A-Za-z]+([ '-][A-Za-z]+)*$")
-
-func (h *Handler) validateCustomerName(name string) bool {
-	return customerNameRegex.MatchString(name)
 }
 
 func New(log *slog.Logger) Handler {
@@ -61,6 +28,54 @@ func (h *Handler) Router() *http.ServeMux {
 	return mux
 }
 
+type RequestOrder struct {
+	CustomerName    string `json:"customer_name"`
+	OrderType       string `json:"order_type"`
+	DeliveryAddress string `json:"delivery_address,omitempty"`
+	TableNumber     int    `json:"table_number,omitempty"`
+
+	Items []Item `json:"items"`
+}
+
+type Item struct {
+	Name     string  `json:"name"`
+	Quantity int     `json:"quantity"`
+	Price    float64 `json:"price"`
+}
+
+func requestToEntity(req RequestOrder) (entity.Order, error) {
+	items := make([]entity.Item, 0, len(req.Items))
+
+	for _, reqItem := range req.Items {
+
+		price, err := priceToInt(reqItem.Price)
+		if err != nil {
+			return entity.Order{}, err
+		}
+
+		items = append(items, entity.Item{
+			Name:     reqItem.Name,
+			Quantity: reqItem.Quantity,
+			Price:    price,
+		})
+	}
+
+	return entity.NewOrder(
+		req.CustomerName,
+		entity.OrderType(req.OrderType),
+		req.DeliveryAddress,
+		req.TableNumber,
+		items,
+	), nil
+}
+
+func priceToInt(price float64) (int64, error) {
+	if math.IsNaN(price) || math.IsInf(price, 0) {
+		return 0, errors.New("invalid price")
+	}
+	return int64(math.Round(price * 100)), nil
+}
+
 func (h *Handler) OrderHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.WriteHeader(http.StatusMethodNotAllowed)
@@ -71,7 +86,8 @@ func (h *Handler) OrderHandler(w http.ResponseWriter, r *http.Request) {
 	var req RequestOrder
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
 		return
 	}
 	defer r.Body.Close()
@@ -83,61 +99,15 @@ func (h *Handler) OrderHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := json.NewEncoder(w).Encode(req); err != nil {
+	order, err := requestToEntity(req)
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+		return
+	}
+
+	if err := json.NewEncoder(w).Encode(order); err != nil {
 		http.Error(w, "encode error", http.StatusInternalServerError)
 		return
 	}
-}
-
-func (h *Handler) ValidateRequest(req RequestOrder) (bool, string) {
-	if !h.validateCustomerName(req.CustomerName) {
-		return false, "customer's name must not contain special characters other than spaces, hyphens, and apostrophes."
-	}
-
-	if utf8.RuneCountInString(req.CustomerName) < 1 || utf8.RuneCountInString(req.CustomerName) > 100 {
-		return false, "customer's name must contain between 1 and 100 characters"
-	}
-
-	if !order_type[req.OrderType] {
-		return false, "order type must be one of: 'dine_in', 'takeout', or 'delivery'"
-	}
-
-	if len(req.Items) < 1 || len(req.Items) > 20 {
-		return false, "must contain between 1 and 20 items"
-	}
-
-	switch req.OrderType {
-	case takeout:
-		if req.DeliveryAddress != "" || req.TableNumber != 0 {
-			return false, "must not be present delivery_address and table_number"
-		}
-	case delivery:
-		if req.TableNumber != 0 {
-			return false, "must not be present table_number"
-		}
-		if utf8.RuneCountInString(req.DeliveryAddress) < 10 {
-			return false, "delivery address must contain min 10 characters"
-		}
-	case dine_in:
-		if req.DeliveryAddress != "" {
-			return false, "must not be present delivery_address"
-		}
-		if req.TableNumber < 1 || req.TableNumber > 100 {
-			return false, "table_number must be between 1 and 100"
-		}
-	}
-
-	for _, item := range req.Items {
-		if utf8.RuneCountInString(item.Name) < 1 || utf8.RuneCountInString(item.Name) > 50 {
-			return false, fmt.Sprintf("item name %s: must contain between 1-50 characters", item.Name)
-		}
-		if item.Quantity < 1 || item.Quantity > 10 {
-			return false, fmt.Sprintf("item quantity %s: must be between 1 and 10", item.Name)
-		}
-		if item.Price < 0.01 || item.Price > 999.99 {
-			return false, fmt.Sprintf("item price %s: must be between 0.01 and 999.99", item.Name)
-		}
-	}
-
-	return true, ""
 }
