@@ -1,6 +1,7 @@
 package order
 
 import (
+	"context"
 	"database/sql"
 
 	"order-service/internal/entity"
@@ -56,19 +57,29 @@ func (s *OrderService) SetPriority(total int64) int {
 }
 
 func (s *OrderService) GenerateOrderNumber() string {
-	return ""
+	return "ORD_YYYYMMDD_NNN"
 }
 
-func (s *OrderService) CreateOrder(order entity.Order) (entity.Order, error) {
+func (s *OrderService) CreateOrder(ctx context.Context, order entity.Order) (entity.Order, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return entity.Order{}, err
+	}
+
+	orderNumber := s.GenerateOrderNumber()
+
 	total := s.CalculateTotalAmount(order.Items)
 
 	priority := s.SetPriority(total)
 
-	orderNumber := s.GenerateOrderNumber()
-
 	order.Number = orderNumber
 	order.TotalAmount = total
 	order.Priority = priority
+
+	err = s.OrderRepo.SaveOrder(ctx, tx, &order)
+	if err != nil {
+		return entity.Order{}, err
+	}
 
 	return order, nil
 }

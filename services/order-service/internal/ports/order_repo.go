@@ -8,5 +8,5 @@ import (
 )
 
 type OrderRepository interface {
-	SaveOrder(ctx context.Context, tx *sql.Tx, order entity.Order) error
+	SaveOrder(ctx context.Context, tx *sql.Tx, order *entity.Order) error
 }
