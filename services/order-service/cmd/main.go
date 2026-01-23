@@ -12,6 +12,7 @@ import (
 	"order-service/internal/infrastructure/postgres"
 	"order-service/internal/infrastructure/rabbitmq"
 	"order-service/internal/logger"
+	"order-service/internal/usecase/order"
 
 	httphandler "order-service/internal/handler/http"
 
@@ -49,18 +50,17 @@ func main() {
 	url := fmt.Sprintf("amqp://%s:%s@%s:%d/",
 		cfg.RabbitMQ.User, cfg.RabbitMQ.Pass, cfg.RabbitMQ.Host, cfg.RabbitMQ.Port)
 
-	producer, err := rabbitmq.New(url, log)
+	rmq, err := rabbitmq.New(url, log)
 	if err != nil {
 		log.Error("field to create producer", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
 		os.Exit(1)
 	}
 
-	_ = producer
-
 	// TODO: init service
+	srv := order.New(db, orderRepository, orderNumberRepository, rmq)
 
 	// TODO: write handler
-	hdl := httphandler.New(log)
+	hdl := httphandler.New(log, srv)
 
 	addr := fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port)
 	server := http.Server{

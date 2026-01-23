@@ -6,17 +6,20 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+
 	"order-service/internal/entity"
+	"order-service/internal/usecase"
 )
 
 type Handler struct {
 	log *slog.Logger
-	// srv service
+	srv usecase.Service
 }
 
-func New(log *slog.Logger) Handler {
+func New(log *slog.Logger, srv usecase.Service) Handler {
 	return Handler{
 		log: log,
+		srv: srv,
 	}
 }
 
@@ -106,7 +109,15 @@ func (h *Handler) OrderHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := json.NewEncoder(w).Encode(order); err != nil {
+	// TODO: check errors later
+	createdOrder, err := h.srv.CreateOrder(r.Context(), order)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+		return
+	}
+
+	if err := json.NewEncoder(w).Encode(createdOrder); err != nil {
 		http.Error(w, "encode error", http.StatusInternalServerError)
 		return
 	}

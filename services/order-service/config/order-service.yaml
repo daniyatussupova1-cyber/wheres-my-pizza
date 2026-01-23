@@ -3,7 +3,7 @@ env: dev
 
 # Database Configuration
 database:
-  host: localhost # db
+  host: db
   port: 5432
   user: restaurant_user
   password: restaurant_pass
@@ -11,14 +11,14 @@ database:
 
 # RabbitMQ Configuration
 rabbitmq:
-  host: localhost # rabbitmq
+  host: rabbitmq
   port: 5672
   user: guest
   password: guest
 
 # Server Configuration
 http:
-  host: localhost # 0.0.0.0
+  host: 0.0.0.0
   port: 8080
   idleTimeout: 60s
   readTimeout: 4s
