@@ -65,8 +65,12 @@ func (s *OrderService) CreateOrder(ctx context.Context, order entity.Order) (ent
 	if err != nil {
 		return entity.Order{}, err
 	}
+	defer tx.Rollback()
 
-	orderNumber := s.GenerateOrderNumber()
+	orderNumber, err := s.OrderNumRepo.Generate(ctx, tx)
+	if err != nil {
+		return entity.Order{}, err
+	}
 
 	total := s.CalculateTotalAmount(order.Items)
 
@@ -81,5 +85,5 @@ func (s *OrderService) CreateOrder(ctx context.Context, order entity.Order) (ent
 		return entity.Order{}, err
 	}
 
-	return order, nil
+	return order, tx.Commit()
 }

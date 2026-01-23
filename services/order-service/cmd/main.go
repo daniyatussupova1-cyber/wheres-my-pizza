@@ -44,9 +44,6 @@ func main() {
 	orderRepository := postgres.NewOrderRepository(db)
 	orderNumberRepository := postgres.NewOrderNumberRepository(db)
 
-	_ = orderNumberRepository
-	_ = orderRepository
-
 	url := fmt.Sprintf("amqp://%s:%s@%s:%d/",
 		cfg.RabbitMQ.User, cfg.RabbitMQ.Pass, cfg.RabbitMQ.Host, cfg.RabbitMQ.Port)
 

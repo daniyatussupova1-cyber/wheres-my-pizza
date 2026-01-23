@@ -1,5 +1,10 @@
 package ports
 
+import (
+	"context"
+	"database/sql"
+)
+
 type OrderNumberGenerate interface {
-	Generate()
+	Generate(ctx context.Context, tx *sql.Tx) (string, error)
 }
