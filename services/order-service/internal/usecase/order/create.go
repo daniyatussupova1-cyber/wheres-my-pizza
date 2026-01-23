@@ -1,22 +1,38 @@
 package order
 
 import (
+	"database/sql"
+
 	"order-service/internal/entity"
 	"order-service/internal/ports"
 	"order-service/internal/usecase"
 )
 
 type OrderService struct {
-	repo ports.OrderRepository
-	rmq  ports.Producer
+	db *sql.DB
+
+	OrderRepo    ports.OrderRepository
+	OrderNumRepo ports.OrderNumberGenerate
+
+	rmq ports.Producer
 }
 
-func New(repo ports.OrderRepository, rmq ports.Producer) usecase.Service {
+func New(db *sql.DB, OrderRepo ports.OrderRepository, orderNumRepo ports.OrderNumberGenerate, rmq ports.Producer) usecase.Service {
 	return &OrderService{
-		repo: repo,
-		rmq:  rmq,
+		db:           db,
+		OrderRepo:    OrderRepo,
+		OrderNumRepo: orderNumRepo,
+		rmq:          rmq,
 	}
 }
+
+const (
+	dollars100     = 100 * 100
+	dollars50      = 50 * 100
+	priorityHigh   = 10
+	priorityMedium = 5
+	priorityLow    = 1
+)
 
 func (s *OrderService) CalculateTotalAmount(items []entity.Item) int64 {
 	var total int64 = 0
@@ -29,7 +45,7 @@ func (s *OrderService) CalculateTotalAmount(items []entity.Item) int64 {
 func (s *OrderService) SetPriority(total int64) int {
 	priority := 0
 	switch {
-	case total > 100*100:
+	case total > dollars100:
 		priority = 10
 	case total > 50*100:
 		priority = 5

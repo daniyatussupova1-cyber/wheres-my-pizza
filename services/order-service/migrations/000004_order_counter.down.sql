@@ -1,0 +1,1 @@
+DROP order_counters;

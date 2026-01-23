@@ -1,25 +1,48 @@
 package postgres
 
-import "order-service/internal/entity"
+import (
+	"context"
+	"database/sql"
+	"fmt"
 
-func (p *Postgres) CreateOrder(order entity.Order) {
-	// const op = "infrastructure.postgres.CreateOrder"
+	"order-service/internal/entity"
+	"order-service/internal/ports"
+)
 
-	// stmt := `
-	// INSERT INTO orders (number, customer_name, type,)
-	// VALUES ('Joe', 'Cool')
-	// RETURNING id;
-	// `
+type OrderRepository struct {
+	DB *sql.DB
 }
 
-func (p *Postgres) GetOrders() {
+func NewOrderRepository(db *sql.DB) ports.OrderRepository {
+	return &OrderRepository{
+		DB: db,
+	}
 }
 
-func (p *Postgres) GetOrderById() {
-}
+func (p *OrderRepository) SaveOrder(ctx context.Context, tx *sql.Tx, order entity.Order) error {
+	const op = "infrastructure.postgres.CreateOrder"
 
-func (p *Postgres) UpdateOrder() {
-}
+	stmt := `
+	INSERT INTO orders (created_at, number, customer_name, type, table_number, delivery_address, total_amount, priority, status, processed_by)
+	VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+	RETURNING id;
+	`
 
-func (p *Postgres) DeleteOrder() {
+	if err := tx.QueryRowContext(ctx,
+		stmt,
+		order.CreatedAt,
+		order.Number,
+		order.CustomerName,
+		order.Type,
+		order.TableNumber,
+		order.DeliveryAddress,
+		order.TotalAmount,
+		order.Priority,
+		order.Status,
+		"order-servie",
+	).Scan(&order.ID); err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+
+	return nil
 }

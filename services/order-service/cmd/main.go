@@ -1,22 +1,26 @@
 package main
 
 import (
+	"database/sql"
 	"flag"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
+
 	"order-service/internal/config"
 	"order-service/internal/infrastructure/postgres"
 	"order-service/internal/infrastructure/rabbitmq"
 	"order-service/internal/logger"
-	"os"
 
 	httphandler "order-service/internal/handler/http"
+
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 func main() {
 	flag.String("mode", "", "Required. Must be set to order-service.")
-	flag.Int("port", 3000, "The HTTP port for the API.")
+	flag.Int("port", 8080, "The HTTP port for the API.")
 	flag.Int("max-concurrent", 50, "Maximum number of concurrent orders to process.")
 	flag.Parse()
 
@@ -30,14 +34,17 @@ func main() {
 
 	dsn := fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=disable", cfg.PostgresConfig.User, cfg.PostgresConfig.Pass, cfg.PostgresConfig.Host, cfg.PostgresConfig.Port, cfg.PostgresConfig.DB)
 
-	// TODO: write CRUD
-	repos, err := postgres.New(dsn)
+	db, err := sql.Open("pgx", dsn)
 	if err != nil {
 		log.Error("init storage error", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
 		os.Exit(1)
 	}
 
-	_ = repos
+	orderRepository := postgres.NewOrderRepository(db)
+	orderNumberRepository := postgres.NewOrderNumberRepository(db)
+
+	_ = orderNumberRepository
+	_ = orderRepository
 
 	url := fmt.Sprintf("amqp://%s:%s@%s:%d/",
 		cfg.RabbitMQ.User, cfg.RabbitMQ.Pass, cfg.RabbitMQ.Host, cfg.RabbitMQ.Port)
