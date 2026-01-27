@@ -1,0 +1,17 @@
+# Environment
+env: dev
+
+# Database Configuration
+database:
+  host: db
+  port: 5432
+  user: restaurant_user
+  password: restaurant_pass
+  database: restaurant_db
+
+# RabbitMQ Configuration
+rabbitmq:
+  host: rabbitmq
+  port: 5672
+  user: guest
+  password: guest
