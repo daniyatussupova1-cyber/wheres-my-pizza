@@ -38,7 +38,7 @@ type Server struct {
 	WriteTimeout time.Duration `yaml:"writeTimeout"`
 }
 
-func LoadConfig(configPath string) *Config {
+func MustLoad(configPath string) *Config {
 	file, err := os.ReadFile(configPath)
 	if err != nil {
 		log.Fatal(err)

@@ -27,7 +27,7 @@ func main() {
 
 	configPath := os.Getenv("CONFIG_PATH")
 
-	cfg := config.LoadConfig(configPath)
+	cfg := config.MustLoad(configPath)
 
 	log := logger.SetupLogger(cfg.Env)
 
