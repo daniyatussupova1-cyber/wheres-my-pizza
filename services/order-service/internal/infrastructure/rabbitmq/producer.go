@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"order-service/internal/ports"
 	"sync"
 	"time"
+
+	"order-service/internal/entity"
+	"order-service/internal/ports"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 )
@@ -117,7 +119,7 @@ func (p *Producer) Close() error {
 	return nil
 }
 
-func (p *Producer) PublishToKitchen(ctx context.Context, order_type string, priority int, body []byte) error {
+func (p *Producer) PublishToKitchen(ctx context.Context, order_type entity.OrderType, priority int, body []byte) error {
 	p.mu.RLock()
 	ch := p.ch
 	p.mu.RUnlock()

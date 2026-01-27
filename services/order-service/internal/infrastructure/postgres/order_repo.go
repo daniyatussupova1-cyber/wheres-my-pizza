@@ -19,7 +19,38 @@ func NewOrderRepository(db *sql.DB) ports.OrderRepository {
 	}
 }
 
-func (p *OrderRepository) SaveOrder(ctx context.Context, tx *sql.Tx, order *entity.Order) error {
+func (p *OrderRepository) SaveStatusLog(ctx context.Context, tx *sql.Tx, orderId int64, status entity.OrderStatus) error {
+	const op = "infrastructure.postgres.SaveStatusLog"
+
+	stmt := `
+	INSERT INTO order_status_log (order_id, status, changed_by)
+	VALUES ($1, $2, 'order-service')
+	`
+
+	_, err := tx.ExecContext(ctx, stmt, orderId, status)
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	return nil
+}
+
+func (p *OrderRepository) SaveItems(ctx context.Context, tx *sql.Tx, orderId int64, item *entity.Item) error {
+	const op = "infrastructure.postgres.SaveItems"
+
+	stmt := `
+	INSERT INTO order_items (order_id, name, quantity, price)
+	VALUES ($1, $2, $3, $4)
+	`
+
+	_, err := tx.ExecContext(ctx, stmt, orderId, item.Name, item.Quantity, item.Price)
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+
+	return nil
+}
+
+func (p *OrderRepository) SaveOrder(ctx context.Context, tx *sql.Tx, order *entity.Order) (int64, error) {
 	const op = "infrastructure.postgres.SaveOrder"
 
 	stmt := `
@@ -40,8 +71,8 @@ func (p *OrderRepository) SaveOrder(ctx context.Context, tx *sql.Tx, order *enti
 		order.Priority,
 		order.Status,
 	).Scan(&order.ID); err != nil {
-		return fmt.Errorf("%s: %w", op, err)
+		return 0, fmt.Errorf("%s: %w", op, err)
 	}
 
-	return nil
+	return order.ID, nil
 }

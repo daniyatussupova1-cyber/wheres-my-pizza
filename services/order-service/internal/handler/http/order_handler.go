@@ -46,6 +46,20 @@ type Item struct {
 	Price    float64 `json:"price"`
 }
 
+type OrderResponse struct {
+	OrderNumber string             `json:"order_number"`
+	Status      entity.OrderStatus `json:"status"`
+	TotalAmount float64            `json:"total_amount"`
+}
+
+func toOrderResponse(o entity.Order) OrderResponse {
+	return OrderResponse{
+		OrderNumber: o.Number,
+		Status:      o.Status,
+		TotalAmount: float64(o.TotalAmount) / 100.0,
+	}
+}
+
 func requestToEntity(req RequestOrder) (entity.Order, error) {
 	items := make([]entity.Item, 0, len(req.Items))
 
@@ -109,7 +123,6 @@ func (h *Handler) OrderHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// TODO: check errors later
 	createdOrder, err := h.srv.CreateOrder(r.Context(), order)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
@@ -117,7 +130,10 @@ func (h *Handler) OrderHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := json.NewEncoder(w).Encode(createdOrder); err != nil {
+	resp := toOrderResponse(createdOrder)
+
+	if err := json.NewEncoder(w).Encode(resp); err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
 		http.Error(w, "encode error", http.StatusInternalServerError)
 		return
 	}
