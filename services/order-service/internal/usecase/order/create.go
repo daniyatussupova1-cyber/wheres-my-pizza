@@ -3,6 +3,7 @@ package order
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 
 	"order-service/internal/entity"
 	"order-service/internal/ports"
@@ -80,10 +81,78 @@ func (s *OrderService) CreateOrder(ctx context.Context, order entity.Order) (ent
 	order.TotalAmount = total
 	order.Priority = priority
 
-	err = s.OrderRepo.SaveOrder(ctx, tx, &order)
+	orderId, err := s.OrderRepo.SaveOrder(ctx, tx, &order)
 	if err != nil {
 		return entity.Order{}, err
 	}
 
+	_ = orderId
+
+	for _, item := range order.Items {
+		if err = s.OrderRepo.SaveItems(ctx, tx, orderId, &item); err != nil {
+			return entity.Order{}, err
+		}
+	}
+
+	if err = s.OrderRepo.SaveStatusLog(ctx, tx, orderId, order.Status); err != nil {
+		return entity.Order{}, err
+	}
+
+	msg := orderToMessage(order)
+
+	body, err := json.Marshal(msg)
+	if err != nil {
+		return entity.Order{}, err
+	}
+
+	s.rmq.PublishToKitchen(ctx, order.Type, order.Priority, body)
+
 	return order, tx.Commit()
+}
+
+type MesseageToRmq struct {
+	OrderNumber  string           `json:"order_number"`
+	CustomerName string           `json:"customer_name"`
+	Type         entity.OrderType `json:"order_type"`
+
+	TableNumber     *int    `json:"table_number"`
+	DeliveryAddress *string `json:"delivery_address"`
+
+	Items []Item `json:"items"`
+
+	TotalAmount int64 `json:"total_amount"`
+
+	Priority int `json:"priority"`
+}
+
+type Item struct {
+	Name     string `json:"name"`
+	Quantity int    `json:"quantity"`
+	Price    int64  `json:"price"`
+}
+
+func orderToMessage(order entity.Order) MesseageToRmq {
+	items := make([]Item, 0, len(order.Items))
+
+	for _, oItem := range order.Items {
+		items = append(items, Item{
+			Name:     oItem.Name,
+			Quantity: oItem.Quantity,
+			Price:    oItem.Price,
+		})
+	}
+
+	return MesseageToRmq{
+		OrderNumber:  order.Number,
+		CustomerName: order.CustomerName,
+		Type:         order.Type,
+
+		TableNumber:     order.TableNumber,
+		DeliveryAddress: order.DeliveryAddress,
+
+		Items: items,
+
+		TotalAmount: order.TotalAmount,
+		Priority:    order.Priority,
+	}
 }
