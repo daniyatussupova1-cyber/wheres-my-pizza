@@ -32,6 +32,22 @@ services:
       ]
     restart: on-failure
 
+  migrate-kitchen-service:
+    image: migrate/migrate
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./services/kitchen-service/migrations:/migrations
+    command:
+      [
+        "-path", "/migrations",
+        "-database",
+        "postgres://restaurant_user:restaurant_pass@db:5432/restaurant_db?sslmode=disable",
+        "up"
+      ]
+    restart: on-failure
+
   rabbitmq:
     image: rabbitmq:3.13-management
     container_name: rabbitmq
@@ -61,5 +77,18 @@ services:
     ports:
       - "8080:8080"
 
+  kitchen-service:
+    build:
+      context: ./services/kitchen-service
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      migrate-kitchen-service:
+        condition: service_completed_successfully
+    environment:
+      CONFIG_PATH: /app/config/kitchen-service.yaml
+    
 volumes:
   pgdata:

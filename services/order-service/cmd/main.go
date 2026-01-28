@@ -40,9 +40,7 @@ func main() {
 		log.Error("init storage error", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
 		os.Exit(1)
 	}
-
-	orderRepository := postgres.NewOrderRepository(db)
-	orderNumberRepository := postgres.NewOrderNumberRepository(db)
+	log.Info("Connected to postgres", slog.Any("action", "db_connected"))
 
 	url := fmt.Sprintf("amqp://%s:%s@%s:%d/",
 		cfg.RabbitMQ.User, cfg.RabbitMQ.Pass, cfg.RabbitMQ.Host, cfg.RabbitMQ.Port)
@@ -52,6 +50,10 @@ func main() {
 		log.Error("field to create producer", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
 		os.Exit(1)
 	}
+	log.Info("Connected to RabbitMQ", slog.Any("action", "rabbitmq_connected"))
+
+	orderRepository := postgres.NewOrderRepository(db)
+	orderNumberRepository := postgres.NewOrderNumberRepository(db)
 
 	// TODO: init service
 	srv := order.New(db, orderRepository, orderNumberRepository, rmq)
@@ -69,7 +71,7 @@ func main() {
 	}
 
 	// TODO: add gracefull shutdown
-	log.Info("server started", slog.Any("port", cfg.Server.Port))
+	log.Info("server started", slog.Any("port", cfg.Server.Port), slog.Any("action", "service_started"))
 	err = server.ListenAndServe()
 	if err != nil {
 		log.Error("server error", slog.Any("error", err))

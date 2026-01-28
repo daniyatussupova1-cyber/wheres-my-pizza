@@ -116,6 +116,8 @@ func (h *Handler) OrderHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.log.Debug("Order received")
+
 	order, err := requestToEntity(req)
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
