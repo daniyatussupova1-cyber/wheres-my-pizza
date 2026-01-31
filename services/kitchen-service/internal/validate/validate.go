@@ -18,6 +18,7 @@ var validOrderTypes = map[string]bool{
 	"dine_in":  true,
 	"takeout":  true,
 	"delivery": true,
+	"allTypes": true,
 }
 
 func (v *Validate) ValidateFlags(mode string, workerName string, orderTypes string, heartBeat int, prefetch int) (bool, error) {
@@ -61,7 +62,11 @@ func (v *Validate) CheckWorkerName(workerName string) (bool, error) {
 }
 
 func (c *Validate) CheckOrderTypes(orderTypes string) (bool, error) {
-	types := strings.Split(orderTypes, ",")
+	if orderTypes == "" {
+		orderTypes = "allTypes"
+	}
+
+	types := strings.Split(orderTypes, ", ")
 
 	for _, t := range types {
 		if !validOrderTypes[t] {
