@@ -4,14 +4,12 @@ import (
 	"database/sql"
 	"flag"
 	"fmt"
-	"log/slog"
-	"net/http"
-	"os"
-
 	"kitchen-service/internal/config"
 	"kitchen-service/internal/consumer"
 	"kitchen-service/internal/logger"
 	"kitchen-service/internal/validate"
+	"log/slog"
+	"os"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
@@ -52,12 +50,12 @@ func main() {
 
 	consumer := consumer.New(log)
 
-	url := fmt.Sprintf("amqp://%s:%s@%s:%d/", cfg.RabbitMQ.User, cfg.RabbitMQ.Pass, cfg.RabbitMQ.Host, cfg.RabbitMQ.Port)
+	url := fmt.Sprintf("amqp://%s:%s@%s:%d/",
+		cfg.RabbitMQ.User, cfg.RabbitMQ.Pass, cfg.RabbitMQ.Host, cfg.RabbitMQ.Port)
 	if err = consumer.ListenMessage(url); err != nil {
-		log.Error("field connect to rabbitmq", slog.Any("error", err), slog.Any("action", "message_processing_failed"))
+		log.Error("field connect to rabbitmq", slog.Any("action", "message_processing_failed"), slog.Any("error", err))
 		os.Exit(1)
 	}
 
 	log.Info("Worker started")
-	http.ListenAndServe(":8081", nil)
 }
