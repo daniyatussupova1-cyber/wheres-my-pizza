@@ -8,8 +8,8 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -o app ./cmd
 
 FROM gcr.io/distroless/base-debian12
-
 WORKDIR /app
+
 COPY --from=builder /app/app .
 COPY --from=builder /app/config ./config
 
