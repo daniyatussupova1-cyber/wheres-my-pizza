@@ -4,12 +4,15 @@ import (
 	"database/sql"
 	"flag"
 	"fmt"
-	"kitchen-service/internal/config"
-	"kitchen-service/internal/consumer"
-	"kitchen-service/internal/logger"
-	"kitchen-service/internal/validate"
 	"log/slog"
 	"os"
+
+	"kitchen-service/internal/config"
+	"kitchen-service/internal/consumer"
+	"kitchen-service/internal/infrastructure/postgres"
+	"kitchen-service/internal/logger"
+	"kitchen-service/internal/usecase/worker"
+	"kitchen-service/internal/validate"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
@@ -44,11 +47,18 @@ func main() {
 	}
 
 	log.Info("connected to db", slog.Any("action", "db_connected"))
-	_ = db
+
+	repo := postgres.New(db)
+
+	_ = repo
 
 	// TODO: check worker in db
 
 	consumer := consumer.New(log)
+
+	srv := worker.New(db, repo, *consumer)
+
+	_ = srv
 
 	url := fmt.Sprintf("amqp://%s:%s@%s:%d/",
 		cfg.RabbitMQ.User, cfg.RabbitMQ.Pass, cfg.RabbitMQ.Host, cfg.RabbitMQ.Port)
