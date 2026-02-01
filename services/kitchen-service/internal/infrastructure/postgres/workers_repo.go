@@ -1,14 +1,102 @@
 package postgres
 
-import "database/sql"
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+
+	"kitchen-service/internal/entity"
+	"kitchen-service/internal/ports"
+)
 
 type WorkerRepository struct {
 	DB *sql.DB
 }
 
-func New(db *sql.DB) *WorkerRepository {
+func New(db *sql.DB) ports.Repository {
 	return &WorkerRepository{DB: db}
 }
 
-func (w *WorkerRepository) SetWorker(name string, orderType string, status string, orders_processed int) {
+func (r *WorkerRepository) checkWorkerName(ctx context.Context, tx *sql.Tx, workerName string) (entity.WorkerStatus, error) {
+	const op = "workerRepository.checkWorkerName"
+
+	stmt := `
+	SELECT status
+	FROM workers WHERE name = $1
+	FOR UPDATE;
+	`
+
+	var status entity.WorkerStatus
+
+	if err := tx.QueryRowContext(ctx, stmt, workerName).Scan(
+		&status,
+	); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", err
+		}
+		return "", fmt.Errorf("%s: %w", op, err)
+	}
+
+	return status, nil
+}
+
+func (r *WorkerRepository) registrationWorker(ctx context.Context, tx *sql.Tx, w entity.KitchenWorker) error {
+	const op = "workerRepository.registrationWorker"
+
+	stmt := `
+	INSERT INTO workers (name, type, status, last_seen)
+	VALUES ($1, $2, $3, $4);
+	`
+
+	_, err := tx.ExecContext(ctx, stmt, w.Name, w.Type, w.Status, w.LastSeen)
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+
+	return nil
+}
+
+func (r *WorkerRepository) updateWorkerOnline(ctx context.Context, tx *sql.Tx, w entity.KitchenWorker) error {
+	const op = "workerRepository.updateWorkerOnline"
+	stmt := `
+        UPDATE workers
+        SET status = $1,
+            last_seen = $2,
+            type = $3
+        WHERE name = $4;
+    `
+	_, err := tx.ExecContext(
+		ctx,
+		stmt,
+		entity.StatusOnline,
+		time.Now(),
+		w.Type,
+		w.Name,
+	)
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	return nil
+}
+
+func (r *WorkerRepository) SetWorker(ctx context.Context, tx *sql.Tx, worker entity.KitchenWorker) error {
+	status, err := r.checkWorkerName(ctx, tx, worker.Name)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		worker.Status = entity.StatusOnline
+		worker.LastSeen = time.Now()
+		return r.registrationWorker(ctx, tx, worker)
+	}
+
+	if err != nil {
+		return err
+	}
+
+	if status == entity.StatusOnline {
+		return errors.New("worker name is a duplicate")
+	}
+
+	return r.updateWorkerOnline(ctx, tx, worker)
 }

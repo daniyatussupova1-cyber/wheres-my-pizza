@@ -100,3 +100,7 @@ func (c *Consumer) ListenMessage(url string) error {
 
 	return nil
 }
+
+func rmqMessageToEntity(body []byte) {
+	// json.Unmarshal(body)
+}
