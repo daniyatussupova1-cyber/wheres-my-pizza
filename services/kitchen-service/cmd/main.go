@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"flag"
 	"fmt"
@@ -31,15 +32,31 @@ func main() {
 
 	log := logger.SetupLogger(cfg.Env)
 
-	dsn := fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=disable", cfg.PostgresConfig.User, cfg.PostgresConfig.Password, cfg.PostgresConfig.Host, cfg.PostgresConfig.Port, cfg.PostgresConfig.Db)
+	dsn := fmt.Sprintf(
+		"postgres://%s:%s@%s:%d/%s?sslmode=disable",
+		cfg.PostgresConfig.User,
+		cfg.PostgresConfig.Password,
+		cfg.PostgresConfig.Host,
+		cfg.PostgresConfig.Port,
+		cfg.PostgresConfig.Db,
+	)
 	db, err := sql.Open("pgx", dsn)
 	if err != nil {
 		log.Error("faield connect to db", slog.Any("action", "db_connection_failed"), slog.Any("error", err))
 		os.Exit(1)
 	}
 
-	vld := validate.New(db)
+	url := fmt.Sprintf(
+		"amqp://%s:%s@%s:%d/",
+		cfg.RabbitMQ.User, cfg.RabbitMQ.Pass, cfg.RabbitMQ.Host, cfg.RabbitMQ.Port,
+	)
+	consumer, err := consumer.New(log, url, *prefetch)
+	if err != nil {
+		log.Error("field to create producer", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
+		os.Exit(1)
+	}
 
+	vld := validate.New(db)
 	valid, err := vld.ValidateFlags(*mode, *workerName, *orderType, *heartBeat, *prefetch)
 	if !valid || err != nil {
 		log.Error("Invalid flags", slog.Any("action", "worker_registration_failed"), slog.Any("error", err))
@@ -52,17 +69,14 @@ func main() {
 
 	_ = repo
 
-	// TODO: check worker in db
-
-	consumer := consumer.New(log)
-
-	srv := worker.New(db, repo, *consumer)
+	srv := worker.New(db, repo)
 
 	_ = srv
 
-	url := fmt.Sprintf("amqp://%s:%s@%s:%d/",
-		cfg.RabbitMQ.User, cfg.RabbitMQ.Pass, cfg.RabbitMQ.Host, cfg.RabbitMQ.Port)
-	if err = consumer.ListenMessage(url); err != nil {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	if err = consumer.ListenMessage(ctx); err != nil {
 		log.Error("field connect to rabbitmq", slog.Any("action", "message_processing_failed"), slog.Any("error", err))
 		os.Exit(1)
 	}

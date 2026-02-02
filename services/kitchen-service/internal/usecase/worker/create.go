@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 
-	"kitchen-service/internal/consumer"
 	"kitchen-service/internal/entity"
 	"kitchen-service/internal/ports"
 	"kitchen-service/internal/usecase"
@@ -13,14 +12,12 @@ import (
 type KitchenWorkerService struct {
 	DB   *sql.DB
 	repo ports.Repository
-	cmr  consumer.Consumer
 }
 
-func New(db *sql.DB, repository ports.Repository, cmr consumer.Consumer) usecase.Service {
+func New(db *sql.DB, repository ports.Repository) usecase.Service {
 	return &KitchenWorkerService{
 		DB:   db,
 		repo: repository,
-		cmr:  cmr,
 	}
 }
 
