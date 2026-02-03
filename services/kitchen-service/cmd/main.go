@@ -63,7 +63,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	workerRepository := postgres.New(db)
+	workerRepository := postgres.NewWorkerRepository(db)
 
 	// TODO: order repository
 
@@ -87,7 +87,7 @@ func main() {
 	}
 	log.Info("connected to rabbitmq", slog.Any("action", "rabbitmq_connected"))
 
-	if err = consumer.ListenMessage(ctx); err != nil {
+	if err = consumer.ListenMessage(ctx, *orderType); err != nil {
 		log.Error(err.Error(), slog.Any("action", "message_processing_failed"), slog.Any("error", err))
 		os.Exit(1)
 	}
