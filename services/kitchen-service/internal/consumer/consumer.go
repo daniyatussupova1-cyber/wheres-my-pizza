@@ -140,7 +140,7 @@ func (c *Consumer) connect() error {
 // 	}
 // }
 
-func (c *Consumer) ListenMessage(ctx context.Context) error {
+func (c *Consumer) ListenMessage(ctx context.Context, orderType string) error {
 	const op = "consumer.ListenMessage"
 	c.mu.RLock()
 	ch := c.ch
@@ -181,7 +181,7 @@ func (c *Consumer) ListenMessage(ctx context.Context) error {
 				return c.Close()
 			}
 
-			if err := c.handleMessage(msg); err != nil {
+			if err := c.handleMessage(msg, orderType); err != nil {
 				c.log.Error("handle message error", slog.Any("error", err))
 
 				if err := msg.Nack(false, true); err != nil {
@@ -214,15 +214,12 @@ func (c *Consumer) Close() error {
 	return nil
 }
 
-func (c *Consumer) handleMessage(msg amqp.Delivery) error {
-	// TODO: json unmarshal
+func (c *Consumer) handleMessage(msg amqp.Delivery, workerType string) error {
 	var dto DTO
 	err := json.Unmarshal(msg.Body, &dto)
 	if err != nil {
 		return fmt.Errorf("unmarshal error: %w", err)
 	}
-
-	fmt.Println(dto)
 
 	// TODO: call service
 	return nil

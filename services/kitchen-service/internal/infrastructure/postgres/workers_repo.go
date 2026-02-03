@@ -15,7 +15,7 @@ type WorkerRepository struct {
 	DB *sql.DB
 }
 
-func New(db *sql.DB) ports.WorkerRepository {
+func NewWorkerRepository(db *sql.DB) ports.WorkerRepository {
 	return &WorkerRepository{DB: db}
 }
 
