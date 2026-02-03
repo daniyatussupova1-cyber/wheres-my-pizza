@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"sync"
 
-	"kitchen-service/internal/entity"
 	"kitchen-service/internal/usecase"
 
 	amqp "github.com/rabbitmq/amqp091-go"
@@ -230,9 +229,9 @@ func (c *Consumer) handleMessage(msg amqp.Delivery) error {
 }
 
 type DTO struct {
-	OrderNumber  string           `json:"order_number"`
-	CustomerName string           `json:"customer_name"`
-	Type         entity.OrderType `json:"order_type"`
+	OrderNumber  string `json:"order_number"`
+	CustomerName string `json:"customer_name"`
+	Type         string `json:"order_type"`
 
 	TableNumber     *int    `json:"table_number"`
 	DeliveryAddress *string `json:"delivery_address"`

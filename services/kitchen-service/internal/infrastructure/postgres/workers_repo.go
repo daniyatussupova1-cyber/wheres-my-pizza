@@ -15,11 +15,11 @@ type WorkerRepository struct {
 	DB *sql.DB
 }
 
-func New(db *sql.DB) ports.Repository {
+func New(db *sql.DB) ports.WorkerRepository {
 	return &WorkerRepository{DB: db}
 }
 
-func (r *WorkerRepository) checkWorkerName(ctx context.Context, tx *sql.Tx, workerName string) (entity.WorkerStatus, error) {
+func (r *WorkerRepository) CheckWorkerName(ctx context.Context, tx *sql.Tx, workerName string) (entity.WorkerStatus, error) {
 	const op = "workerRepository.checkWorkerName"
 
 	stmt := `
@@ -42,7 +42,7 @@ func (r *WorkerRepository) checkWorkerName(ctx context.Context, tx *sql.Tx, work
 	return status, nil
 }
 
-func (r *WorkerRepository) registrationWorker(ctx context.Context, tx *sql.Tx, w entity.KitchenWorker) error {
+func (r *WorkerRepository) RegistrationWorker(ctx context.Context, tx *sql.Tx, w entity.KitchenWorker) error {
 	const op = "workerRepository.registrationWorker"
 
 	stmt := `
@@ -58,7 +58,7 @@ func (r *WorkerRepository) registrationWorker(ctx context.Context, tx *sql.Tx, w
 	return nil
 }
 
-func (r *WorkerRepository) updateWorkerOnline(ctx context.Context, tx *sql.Tx, w entity.KitchenWorker) error {
+func (r *WorkerRepository) UpdateWorkerOnline(ctx context.Context, tx *sql.Tx, w entity.KitchenWorker) error {
 	const op = "workerRepository.updateWorkerOnline"
 	stmt := `
         UPDATE workers
@@ -82,12 +82,12 @@ func (r *WorkerRepository) updateWorkerOnline(ctx context.Context, tx *sql.Tx, w
 }
 
 func (r *WorkerRepository) SetWorker(ctx context.Context, tx *sql.Tx, worker entity.KitchenWorker) error {
-	status, err := r.checkWorkerName(ctx, tx, worker.Name)
+	status, err := r.CheckWorkerName(ctx, tx, worker.Name)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		worker.Status = entity.StatusOnline
 		worker.LastSeen = time.Now()
-		return r.registrationWorker(ctx, tx, worker)
+		return r.RegistrationWorker(ctx, tx, worker)
 	}
 
 	if err != nil {
@@ -98,5 +98,5 @@ func (r *WorkerRepository) SetWorker(ctx context.Context, tx *sql.Tx, worker ent
 		return errors.New("worker name is a duplicate")
 	}
 
-	return r.updateWorkerOnline(ctx, tx, worker)
+	return r.UpdateWorkerOnline(ctx, tx, worker)
 }

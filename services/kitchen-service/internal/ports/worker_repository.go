@@ -7,6 +7,9 @@ import (
 	"kitchen-service/internal/entity"
 )
 
-type Repository interface {
+type WorkerRepository interface {
 	SetWorker(ctx context.Context, tx *sql.Tx, worker entity.KitchenWorker) error
+	CheckWorkerName(ctx context.Context, tx *sql.Tx, workerName string) (entity.WorkerStatus, error)
+	RegistrationWorker(ctx context.Context, tx *sql.Tx, w entity.KitchenWorker) error
+	UpdateWorkerOnline(ctx context.Context, tx *sql.Tx, w entity.KitchenWorker) error
 }

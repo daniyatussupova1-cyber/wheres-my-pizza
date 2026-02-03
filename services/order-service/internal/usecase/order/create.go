@@ -57,9 +57,9 @@ func (s *OrderService) SetPriority(total int64) int {
 	return priority
 }
 
-func (s *OrderService) GenerateOrderNumber() string {
-	return "ORD_YYYYMMDD_NNN"
-}
+// func (s *OrderService) GenerateOrderNumber() string {
+// 	return "ORD_YYYYMMDD_NNN"
+// }
 
 func (s *OrderService) CreateOrder(ctx context.Context, order entity.Order) (entity.Order, error) {
 	tx, err := s.db.BeginTx(ctx, nil)

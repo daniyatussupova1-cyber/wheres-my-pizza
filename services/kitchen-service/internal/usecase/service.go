@@ -1,3 +1,11 @@
 package usecase
 
-type Service interface{}
+import (
+	"context"
+
+	"kitchen-service/internal/entity"
+)
+
+type Service interface {
+	WorkerRegistration(ctx context.Context, worker entity.KitchenWorker) error
+}

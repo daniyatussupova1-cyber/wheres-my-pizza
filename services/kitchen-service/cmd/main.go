@@ -10,6 +10,7 @@ import (
 
 	"kitchen-service/internal/config"
 	"kitchen-service/internal/consumer"
+	"kitchen-service/internal/entity"
 	"kitchen-service/internal/infrastructure/postgres"
 	"kitchen-service/internal/logger"
 	"kitchen-service/internal/usecase/worker"
@@ -32,6 +33,9 @@ func main() {
 
 	log := logger.SetupLogger(cfg.Env)
 
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
 	dsn := fmt.Sprintf(
 		"postgres://%s:%s@%s:%d/%s?sslmode=disable",
 		cfg.PostgresConfig.User,
@@ -40,24 +44,37 @@ func main() {
 		cfg.PostgresConfig.Port,
 		cfg.PostgresConfig.Db,
 	)
+
 	db, err := sql.Open("pgx", dsn)
 	if err != nil {
 		log.Error("faield connect to db", slog.Any("action", "db_connection_failed"), slog.Any("error", err))
 		os.Exit(1)
 	}
+	if err := db.PingContext(ctx); err != nil {
+		log.Error("db ping failed", slog.Any("error", err))
+		os.Exit(1)
+	}
+	log.Info("connected to db", slog.Any("action", "db_connected"))
 
-	vld := validate.New(db)
+	vld := validate.New()
 	valid, err := vld.ValidateFlags(*mode, *workerName, *orderType, *heartBeat, *prefetch)
 	if !valid || err != nil {
 		log.Error("Invalid flags", slog.Any("action", "worker_registration_failed"), slog.Any("error", err))
 		os.Exit(1)
 	}
 
-	log.Info("connected to db", slog.Any("action", "db_connected"))
+	workerRepository := postgres.New(db)
 
-	repo := postgres.New(db)
+	// TODO: order repository
 
-	srv := worker.New(db, repo)
+	srv := worker.New(db, workerRepository)
+
+	worker := entity.NewWorker(*workerName, *orderType)
+
+	if err = srv.WorkerRegistration(ctx, worker); err != nil {
+		log.Error("registration faield", slog.Any("action", "worker_registration_failed"), slog.Any("error", err))
+		os.Exit(1)
+	}
 
 	url := fmt.Sprintf(
 		"amqp://%s:%s@%s:%d/",
@@ -65,13 +82,10 @@ func main() {
 	)
 	consumer, err := consumer.New(log, srv, url, *prefetch)
 	if err != nil {
-		log.Error("field to create consumer", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
+		log.Error("field to create consumer", slog.Any("error", err))
 		os.Exit(1)
 	}
 	log.Info("connected to rabbitmq", slog.Any("action", "rabbitmq_connected"))
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
 
 	if err = consumer.ListenMessage(ctx); err != nil {
 		log.Error(err.Error(), slog.Any("action", "message_processing_failed"), slog.Any("error", err))
