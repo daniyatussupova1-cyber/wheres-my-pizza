@@ -22,7 +22,7 @@ import (
 func main() {
 	mode := flag.String("mode", "", "Required, kitchen-worker")
 	workerName := flag.String("worker-name", "", "Required, Worker name")
-	orderType := flag.String("order-types", "", "Which types of orders aggreagate this worker (dine_in, takeout, delivery)")
+	orderType := flag.String("order-types", "dine_in, takeout, delivery", "Which types of orders aggreagate this worker (dine_in, takeout, delivery)")
 
 	heartBeat := flag.Int("heartbeat-interval", 30, "Interval in seconds between set heartbeat")
 	prefetch := flag.Int("prefetch", 1, "Prefetch value for RabbitMQ")
