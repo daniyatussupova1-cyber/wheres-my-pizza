@@ -1,24 +1,20 @@
 package validate
 
 import (
-	"database/sql"
 	"fmt"
 	"strings"
 )
 
-type Validate struct {
-	DB *sql.DB
-}
+type Validate struct{}
 
-func New(db *sql.DB) *Validate {
-	return &Validate{DB: db}
+func New() *Validate {
+	return &Validate{}
 }
 
 var validOrderTypes = map[string]bool{
 	"dine_in":  true,
 	"takeout":  true,
 	"delivery": true,
-	"allTypes": true,
 }
 
 func (v *Validate) ValidateFlags(mode string, workerName string, orderTypes string, heartBeat int, prefetch int) (bool, error) {
@@ -56,14 +52,12 @@ func (v *Validate) CheckWorkerName(workerName string) (bool, error) {
 		return false, fmt.Errorf("required. unique name for the worker (e.g., chef_mario): %s", workerName)
 	}
 
-	// TODO: check workerName in Db
-
 	return true, nil
 }
 
 func (c *Validate) CheckOrderTypes(orderTypes string) (bool, error) {
 	if orderTypes == "" {
-		orderTypes = "allTypes"
+		orderTypes = "dine_in, takeout, delivery"
 	}
 
 	types := strings.Split(orderTypes, ", ")
