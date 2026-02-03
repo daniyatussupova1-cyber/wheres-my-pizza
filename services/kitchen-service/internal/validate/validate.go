@@ -56,10 +56,6 @@ func (v *Validate) CheckWorkerName(workerName string) (bool, error) {
 }
 
 func (c *Validate) CheckOrderTypes(orderTypes string) (bool, error) {
-	if orderTypes == "" {
-		orderTypes = "dine_in, takeout, delivery"
-	}
-
 	types := strings.Split(orderTypes, ", ")
 
 	for _, t := range types {
