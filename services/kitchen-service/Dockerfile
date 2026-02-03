@@ -13,4 +13,4 @@ WORKDIR /app
 COPY --from=builder /app/app .
 COPY --from=builder /app/config ./config
 
-ENTRYPOINT ["./app"]
+ENTRYPOINT ["./app", "--mode=kitchen-worker", "--worker-name=chef_daryn"]

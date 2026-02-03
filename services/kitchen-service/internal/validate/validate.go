@@ -23,11 +23,11 @@ var validOrderTypes = map[string]bool{
 
 func (v *Validate) ValidateFlags(mode string, workerName string, orderTypes string, heartBeat int, prefetch int) (bool, error) {
 	if mode == "" {
-		return false, fmt.Errorf("required. Must be set to kitchen-worker: %s", mode)
+		return false, fmt.Errorf("required. mode must be set to kitchen-worker: %s", mode)
 	}
 
 	if mode != "kitchen-worker" {
-		return false, fmt.Errorf("required. Must be set to kitchen-worker: %s", mode)
+		return false, fmt.Errorf("required. mode must be set to kitchen-worker: %s", mode)
 	}
 
 	ok, err := v.CheckWorkerName(workerName)
@@ -53,7 +53,7 @@ func (v *Validate) ValidateFlags(mode string, workerName string, orderTypes stri
 
 func (v *Validate) CheckWorkerName(workerName string) (bool, error) {
 	if workerName == "" {
-		return false, fmt.Errorf("required. Unique name for the worker (e.g., chef_mario): %s", workerName)
+		return false, fmt.Errorf("required. unique name for the worker (e.g., chef_mario): %s", workerName)
 	}
 
 	// TODO: check workerName in Db

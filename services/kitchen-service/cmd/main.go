@@ -46,16 +46,6 @@ func main() {
 		os.Exit(1)
 	}
 
-	url := fmt.Sprintf(
-		"amqp://%s:%s@%s:%d/",
-		cfg.RabbitMQ.User, cfg.RabbitMQ.Pass, cfg.RabbitMQ.Host, cfg.RabbitMQ.Port,
-	)
-	consumer, err := consumer.New(log, url, *prefetch)
-	if err != nil {
-		log.Error("field to create producer", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
-		os.Exit(1)
-	}
-
 	vld := validate.New(db)
 	valid, err := vld.ValidateFlags(*mode, *workerName, *orderType, *heartBeat, *prefetch)
 	if !valid || err != nil {
@@ -67,17 +57,24 @@ func main() {
 
 	repo := postgres.New(db)
 
-	_ = repo
-
 	srv := worker.New(db, repo)
 
-	_ = srv
+	url := fmt.Sprintf(
+		"amqp://%s:%s@%s:%d/",
+		cfg.RabbitMQ.User, cfg.RabbitMQ.Pass, cfg.RabbitMQ.Host, cfg.RabbitMQ.Port,
+	)
+	consumer, err := consumer.New(log, srv, url, *prefetch)
+	if err != nil {
+		log.Error("field to create consumer", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
+		os.Exit(1)
+	}
+	log.Info("connected to rabbitmq", slog.Any("action", "rabbitmq_connected"))
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	if err = consumer.ListenMessage(ctx); err != nil {
-		log.Error("field connect to rabbitmq", slog.Any("action", "message_processing_failed"), slog.Any("error", err))
+		log.Error(err.Error(), slog.Any("action", "message_processing_failed"), slog.Any("error", err))
 		os.Exit(1)
 	}
 
