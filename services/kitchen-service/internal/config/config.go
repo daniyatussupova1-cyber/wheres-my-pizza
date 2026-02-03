@@ -31,7 +31,7 @@ type RabbitMQ struct {
 func MustLoad(configPath string) *Config {
 	file, err := os.ReadFile(configPath)
 	if err != nil {
-		log.Fatal("Load configfile error: ", err)
+		log.Fatal("Load config file error: ", err)
 		return nil
 	}
 
