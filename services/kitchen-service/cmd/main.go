@@ -5,9 +5,6 @@ import (
 	"database/sql"
 	"flag"
 	"fmt"
-	"log/slog"
-	"os"
-
 	"kitchen-service/internal/config"
 	"kitchen-service/internal/consumer"
 	"kitchen-service/internal/entity"
@@ -15,6 +12,8 @@ import (
 	"kitchen-service/internal/logger"
 	"kitchen-service/internal/usecase/worker"
 	"kitchen-service/internal/validate"
+	"log/slog"
+	"os"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
@@ -65,9 +64,9 @@ func main() {
 
 	workerRepository := postgres.NewWorkerRepository(db)
 
-	// TODO: order repository
+	orderRepository := postgres.NewOrderRepository(db)
 
-	srv := worker.New(db, workerRepository)
+	srv := worker.New(db, workerRepository, orderRepository)
 
 	worker := entity.NewWorker(*workerName, *orderType)
 

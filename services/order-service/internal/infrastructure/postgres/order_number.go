@@ -4,9 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"time"
-
 	"order-service/internal/ports"
+	"time"
 )
 
 type OrderNumberRepository struct {
