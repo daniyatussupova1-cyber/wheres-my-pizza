@@ -1,9 +1,12 @@
 package postgres
 
 import (
+	"context"
 	"database/sql"
-
+	"fmt"
+	"kitchen-service/internal/entity"
 	"kitchen-service/internal/ports"
+	"time"
 )
 
 type OrderRepository struct {
@@ -12,4 +15,42 @@ type OrderRepository struct {
 
 func NewOrderRepository(db *sql.DB) ports.OrderRepository {
 	return &OrderRepository{DB: db}
+}
+
+func (r *OrderRepository) AddNewStatusLog(ctx context.Context, tx *sql.Tx, orderId int64, status entity.OrderStatus, workerName string) error {
+	const op = "orderRepository.AddNewStatusLog"
+
+	stmt := `
+	INSERT INTO order_status_log (order_id, status, changed_by, changed_at)
+	VALUES ($1, $2, $3, $4)
+	`
+
+	_, err := tx.ExecContext(ctx, stmt, orderId, status, workerName, time.Now())
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+
+	return nil
+}
+
+func (r *OrderRepository) UpdateOrderStatus(ctx context.Context, tx *sql.Tx, workerName string, orderNumber string) (int64, error) {
+	const op = "orderRepository.UpdateOrderStatus"
+
+	stmt := `
+	  UPDATE orders
+    SET status = 'cooking',
+        processed_by = $1,
+        updated_at = now()
+    WHERE number = $2
+      AND status = 'received'
+      AND processed_by IS NULL
+    RETURNING id
+	`
+
+	var orderID int64
+	if err := tx.QueryRowContext(ctx, stmt, workerName, orderNumber).Scan(&orderID); err != nil {
+		return 0, fmt.Errorf("%s: %w", op, err)
+	}
+
+	return orderID, nil
 }

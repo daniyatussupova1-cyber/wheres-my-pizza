@@ -4,10 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"kitchen-service/internal/usecase"
 	"log/slog"
 	"sync"
-
-	"kitchen-service/internal/usecase"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 )

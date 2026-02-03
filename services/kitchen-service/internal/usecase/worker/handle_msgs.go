@@ -2,10 +2,11 @@ package worker
 
 import (
 	"fmt"
+	"kitchen-service/internal/entity"
 	"strings"
 )
 
-func (w *KitchenWorkerService) WorkerSpecialization(orderType string) error {
+func (w *KitchenWorkerService) HandleMessage(worker entity.KitchenWorker, order entity.Order) error {
 	return nil
 }
 

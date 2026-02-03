@@ -3,7 +3,6 @@ package ports
 import (
 	"context"
 	"database/sql"
-
 	"order-service/internal/entity"
 )
 

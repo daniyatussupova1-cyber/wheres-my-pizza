@@ -5,22 +5,22 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"time"
-
 	"kitchen-service/internal/entity"
 	"kitchen-service/internal/ports"
 	"kitchen-service/internal/usecase"
+	"time"
 )
 
 type KitchenWorkerService struct {
-	DB   *sql.DB
-	repo ports.WorkerRepository
+	DB    *sql.DB
+	Wrepo ports.WorkerRepository
+	Orepo ports.OrderRepository
 }
 
-func New(db *sql.DB, repository ports.WorkerRepository) usecase.Service {
+func New(db *sql.DB, workerRepository ports.WorkerRepository, orderRepository ports.OrderRepository) usecase.Service {
 	return &KitchenWorkerService{
-		DB:   db,
-		repo: repository,
+		DB:    db,
+		Wrepo: workerRepository,
 	}
 }
 
@@ -31,13 +31,13 @@ func (w *KitchenWorkerService) WorkerRegistration(ctx context.Context, worker en
 	}
 	defer tx.Rollback()
 
-	status, err := w.repo.CheckWorkerName(ctx, tx, worker.Name)
+	status, err := w.Wrepo.CheckWorkerName(ctx, tx, worker.Name)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		worker.Status = entity.StatusOnline
 		worker.LastSeen = time.Now()
 
-		if err := w.repo.RegistrationWorker(ctx, tx, worker); err != nil {
+		if err := w.Wrepo.RegistrationWorker(ctx, tx, worker); err != nil {
 			return err
 		}
 
@@ -52,7 +52,7 @@ func (w *KitchenWorkerService) WorkerRegistration(ctx context.Context, worker en
 		return fmt.Errorf("%s: worker name already online", worker.Name)
 	}
 
-	if err = w.repo.UpdateWorkerOnline(ctx, tx, worker); err != nil {
+	if err = w.Wrepo.UpdateWorkerOnline(ctx, tx, worker); err != nil {
 		return err
 	}
 
