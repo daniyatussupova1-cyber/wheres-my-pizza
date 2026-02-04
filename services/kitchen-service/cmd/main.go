@@ -5,6 +5,9 @@ import (
 	"database/sql"
 	"flag"
 	"fmt"
+	"log/slog"
+	"os"
+
 	"kitchen-service/internal/config"
 	"kitchen-service/internal/consumer"
 	"kitchen-service/internal/entity"
@@ -12,8 +15,6 @@ import (
 	"kitchen-service/internal/logger"
 	"kitchen-service/internal/usecase/worker"
 	"kitchen-service/internal/validate"
-	"log/slog"
-	"os"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
@@ -86,7 +87,7 @@ func main() {
 	}
 	log.Info("connected to rabbitmq", slog.Any("action", "rabbitmq_connected"))
 
-	if err = consumer.ListenMessage(ctx, *orderType); err != nil {
+	if err = consumer.ListenMessage(ctx, &worker); err != nil {
 		log.Error(err.Error(), slog.Any("action", "message_processing_failed"), slog.Any("error", err))
 		os.Exit(1)
 	}

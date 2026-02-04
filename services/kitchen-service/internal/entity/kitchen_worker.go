@@ -11,7 +11,6 @@ type KitchenWorker struct {
 	OrdersProcessed int64
 
 	HeartBeat int
-	Prefetch  int
 
 	CreatedAt time.Time
 }
@@ -20,6 +19,7 @@ func NewWorker(workerName string, orderTypes string) KitchenWorker {
 	return KitchenWorker{
 		Name:      workerName,
 		Type:      orderTypes,
+		Status:    StatusOnline,
 		CreatedAt: time.Now(),
 	}
 }
