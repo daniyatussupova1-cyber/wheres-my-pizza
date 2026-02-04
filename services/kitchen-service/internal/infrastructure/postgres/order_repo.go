@@ -4,9 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
+
 	"kitchen-service/internal/entity"
 	"kitchen-service/internal/ports"
-	"time"
 )
 
 type OrderRepository struct {
@@ -17,7 +18,7 @@ func NewOrderRepository(db *sql.DB) ports.OrderRepository {
 	return &OrderRepository{DB: db}
 }
 
-func (r *OrderRepository) AddNewStatusLog(ctx context.Context, tx *sql.Tx, orderId int64, status entity.OrderStatus, workerName string) error {
+func (r *OrderRepository) AddStatusLog(ctx context.Context, tx *sql.Tx, orderId int64, status entity.OrderStatus, workerName string) error {
 	const op = "orderRepository.AddNewStatusLog"
 
 	stmt := `
@@ -33,22 +34,25 @@ func (r *OrderRepository) AddNewStatusLog(ctx context.Context, tx *sql.Tx, order
 	return nil
 }
 
-func (r *OrderRepository) UpdateOrderStatus(ctx context.Context, tx *sql.Tx, workerName string, orderNumber string) (int64, error) {
+func (r *OrderRepository) UpdateOrderStatus(ctx context.Context, tx *sql.Tx, workerName string, orderNumber string, status entity.OrderStatus) (int64, error) {
 	const op = "orderRepository.UpdateOrderStatus"
 
 	stmt := `
 	  UPDATE orders
-    SET status = 'cooking',
-        processed_by = $1,
-        updated_at = now()
-    WHERE number = $2
+    SET status = $1,
+        processed_by = $2,
+        updated_at = $3
+    WHERE number = $4
       AND status = 'received'
       AND processed_by IS NULL
     RETURNING id
 	`
 
 	var orderID int64
-	if err := tx.QueryRowContext(ctx, stmt, workerName, orderNumber).Scan(&orderID); err != nil {
+	if err := tx.QueryRowContext(ctx, stmt, status, workerName, time.Now(), orderNumber).Scan(&orderID); err != nil {
+		if err == sql.ErrNoRows {
+			return 0, err
+		}
 		return 0, fmt.Errorf("%s: %w", op, err)
 	}
 

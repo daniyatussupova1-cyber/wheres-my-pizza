@@ -5,10 +5,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
+
 	"kitchen-service/internal/entity"
 	"kitchen-service/internal/ports"
 	"kitchen-service/internal/usecase"
-	"time"
 )
 
 type KitchenWorkerService struct {
@@ -21,6 +22,7 @@ func New(db *sql.DB, workerRepository ports.WorkerRepository, orderRepository po
 	return &KitchenWorkerService{
 		DB:    db,
 		Wrepo: workerRepository,
+		Orepo: orderRepository,
 	}
 }
 
