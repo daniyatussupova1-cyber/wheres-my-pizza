@@ -30,7 +30,7 @@ type Consumer struct {
 	// closeCh chan *amqp.Error
 }
 
-func New(log *slog.Logger, service usecase.Service, url string, prefetchCount int) (*Consumer, error) {
+func New(log *slog.Logger, service usecase.Service, url string, prefetchCount int, conn *amqp.Connection, ch *amqp.Channel) (*Consumer, error) {
 	const op = "consumer.New"
 	c := &Consumer{
 		url:      url,
@@ -39,7 +39,7 @@ func New(log *slog.Logger, service usecase.Service, url string, prefetchCount in
 		srv:      service,
 	}
 
-	if err := c.connect(); err != nil {
+	if err := c.connect(conn, ch); err != nil {
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 
@@ -53,21 +53,10 @@ const (
 	queueName    = "kitchen_queue"
 )
 
-func (c *Consumer) connect() error {
+func (c *Consumer) connect(conn *amqp.Connection, ch *amqp.Channel) error {
 	const op = "infrastructure.rabbitmq.connect"
 
-	conn, err := amqp.Dial(c.url)
-	if err != nil {
-		return fmt.Errorf("%s: %w", op, err)
-	}
-
-	ch, err := conn.Channel()
-	if err != nil {
-		conn.Close()
-		return fmt.Errorf("%s: %w", op, err)
-	}
-
-	if err = ch.Qos(
+	if err := ch.Qos(
 		c.prefetch,
 		0,
 		false,

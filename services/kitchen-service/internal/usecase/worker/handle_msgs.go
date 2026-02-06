@@ -2,8 +2,6 @@ package worker
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -11,28 +9,17 @@ import (
 )
 
 func (w *KitchenWorkerService) HandleMessage(ctx context.Context, worker entity.KitchenWorker, order entity.Order) error {
-	tx, err := w.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin tranzaction error: %w", err)
+	if err := w.CheckOrderType(order.Type, worker.Type); err != nil {
+		return err
 	}
-	defer tx.Rollback()
-
-	if err = w.CheckOrderType(order.Type, worker.Type); err != nil {
+	if err := w.TakeOrder(ctx, worker, order); err != nil {
 		return err
 	}
 
-	orderId, err := w.Orepo.UpdateOrderStatus(ctx, tx, worker.Name, order.Number, order.Status)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil
-		}
+	if err := w.Cooking(ctx, worker, order); err != nil {
 		return err
 	}
-
-	if err = w.Orepo.AddStatusLog(ctx, tx, orderId, order.Status, worker.Name); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return nil
 }
 
 func (w *KitchenWorkerService) CheckOrderType(orderType string, workerType string) error {

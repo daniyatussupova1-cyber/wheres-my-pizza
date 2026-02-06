@@ -34,7 +34,7 @@ func (r *OrderRepository) AddStatusLog(ctx context.Context, tx *sql.Tx, orderId 
 	return nil
 }
 
-func (r *OrderRepository) UpdateOrderStatus(ctx context.Context, tx *sql.Tx, workerName string, orderNumber string, status entity.OrderStatus) (int64, error) {
+func (r *OrderRepository) UpdateTakedOrderStatus(ctx context.Context, tx *sql.Tx, workerName string, orderNumber string, status entity.OrderStatus) (int64, error) {
 	const op = "orderRepository.UpdateOrderStatus"
 
 	stmt := `
@@ -50,6 +50,41 @@ func (r *OrderRepository) UpdateOrderStatus(ctx context.Context, tx *sql.Tx, wor
 
 	var orderID int64
 	if err := tx.QueryRowContext(ctx, stmt, status, workerName, time.Now(), orderNumber).Scan(&orderID); err != nil {
+		if err == sql.ErrNoRows {
+			return 0, err
+		}
+		return 0, fmt.Errorf("%s: %w", op, err)
+	}
+
+	return orderID, nil
+}
+
+func (r *OrderRepository) UpdateReadyOrderStatus(ctx context.Context, tx *sql.Tx, workerName string, orderNumber string, status entity.OrderStatus) (int64, error) {
+	const op = "orderRepository.UpdateOrderStatus"
+
+	now := time.Now().UTC()
+
+	stmt := `
+	  UPDATE orders
+    SET status = $1,
+        completed_at = $2,
+        updated_at = $3
+    WHERE number = $4
+      AND status = 'cooking'
+      AND processed_by = $5
+    RETURNING id
+	`
+
+	var orderID int64
+	if err := tx.QueryRowContext(
+		ctx,
+		stmt,
+		status,
+		now,
+		now,
+		orderNumber,
+		workerName,
+	).Scan(&orderID); err != nil {
 		if err == sql.ErrNoRows {
 			return 0, err
 		}
