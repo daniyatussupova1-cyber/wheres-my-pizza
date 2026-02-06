@@ -5,9 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
+
 	"kitchen-service/internal/entity"
 	"kitchen-service/internal/ports"
-	"time"
 )
 
 type WorkerRepository struct {
@@ -77,6 +78,62 @@ func (r *WorkerRepository) UpdateWorkerOnline(ctx context.Context, tx *sql.Tx, w
 	if err != nil {
 		return fmt.Errorf("%s: %w", op, err)
 	}
+	return nil
+}
+
+func (r *WorkerRepository) AddProcessedOrder(ctx context.Context, tx *sql.Tx, workerName string) error {
+	const op = "orderRepository.AddProcessedOrder"
+
+	stmt := `
+	UPDATE workers
+	SET orders_processed = orders_processed + 1
+	WHERE name = $1;
+	`
+
+	_, err := tx.ExecContext(ctx, stmt, workerName)
+
+	if err == sql.ErrNoRows {
+		return fmt.Errorf("%s: worker not found", op)
+	}
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+
+	// var last int
+
+	// err := tx.QueryRowContext(
+	// 	ctx,
+	// 	`SELECT orders_processed
+	// 	FROM workers
+	// 	WHERE name = $1
+	// 	FOR UPDATE;`,
+	// 	workerName,
+	// ).Scan(&last)
+	// // switch {
+	// // case err == sql.ErrNoRows:
+	// // 	last = 1
+	// // 	_, err := tx.ExecContext(ctx,
+	// // 		`INSERT INTO order_counters (order_date, last_number)
+	// // 		VALUES ($1, $2);`,
+	// // 		today, last)
+	// // 	if err != nil {
+	// // 		return "", fmt.Errorf("%s: %w", op, err)
+	// // 	}
+	// if err != nil {
+	// 	return fmt.Errorf("%s: %w", op, err)
+	// }
+
+	// last++
+
+	// _, err = tx.ExecContext(ctx,
+	// 	`UPDATE workers
+	// 		SET orders_processed = $2
+	// 		WHERE name = $1;`,
+	// 	workerName, last)
+	// if err != nil {
+	// 	return fmt.Errorf("%s: %w", op, err)
+	// }
+
 	return nil
 }
 

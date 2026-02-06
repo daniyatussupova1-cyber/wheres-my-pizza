@@ -13,16 +13,18 @@ import (
 )
 
 type KitchenWorkerService struct {
-	DB    *sql.DB
-	Wrepo ports.WorkerRepository
-	Orepo ports.OrderRepository
+	DB       *sql.DB
+	Wrepo    ports.WorkerRepository
+	Orepo    ports.OrderRepository
+	Producer ports.Producer
 }
 
-func New(db *sql.DB, workerRepository ports.WorkerRepository, orderRepository ports.OrderRepository) usecase.Service {
+func New(db *sql.DB, workerRepository ports.WorkerRepository, orderRepository ports.OrderRepository, producer ports.Producer) usecase.Service {
 	return &KitchenWorkerService{
-		DB:    db,
-		Wrepo: workerRepository,
-		Orepo: orderRepository,
+		DB:       db,
+		Wrepo:    workerRepository,
+		Orepo:    orderRepository,
+		Producer: producer,
 	}
 }
 

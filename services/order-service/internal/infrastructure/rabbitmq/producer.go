@@ -4,10 +4,11 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"order-service/internal/entity"
-	"order-service/internal/ports"
 	"sync"
 	"time"
+
+	"order-service/internal/entity"
+	"order-service/internal/ports"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 )
@@ -23,6 +24,7 @@ type Producer struct {
 	mu sync.RWMutex
 
 	closeCh chan *amqp.Error
+	ackCh   chan amqp.Confirmation
 }
 
 const exchangeName = "orders_topic"
@@ -80,6 +82,8 @@ func (p *Producer) connect() error {
 		return fmt.Errorf("%s: %w", op, err)
 	}
 
+	ch.Confirm(false)
+
 	if err := ch.ExchangeDeclare(
 		exchangeName,
 		"topic",
@@ -99,6 +103,7 @@ func (p *Producer) connect() error {
 	p.ch = ch
 	p.closeCh = make(chan *amqp.Error)
 	p.conn.NotifyClose(p.closeCh)
+	p.ackCh = ch.NotifyPublish(make(chan amqp.Confirmation, 1))
 	p.mu.Unlock()
 
 	return nil
@@ -119,21 +124,37 @@ func (p *Producer) Close() error {
 }
 
 func (p *Producer) PublishToKitchen(ctx context.Context, order_type entity.OrderType, priority int, body []byte) error {
+	const op = "infrastructure.rabbitmq.PublishToNotify"
 	p.mu.RLock()
 	ch := p.ch
+	ackCh := p.ackCh
 	p.mu.RUnlock()
 	if ch == nil {
 		return fmt.Errorf("rabbitmq channel not ready")
 	}
-	return ch.PublishWithContext(
+	if err := ch.PublishWithContext(
 		ctx,
 		exchangeName,
 		fmt.Sprintf("kitchen.%s.%d", order_type, priority),
-		true,
+		false,
 		false,
 		amqp.Publishing{
-			ContentType: "application/json",
-			Body:        body,
+			ContentType:  "application/json",
+			Body:         body,
+			DeliveryMode: amqp.Persistent,
 		},
-	)
+	); err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+
+	select {
+	case c := <-ackCh:
+		if !c.Ack {
+			return fmt.Errorf("nack from broker")
+		}
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+
+	return nil
 }

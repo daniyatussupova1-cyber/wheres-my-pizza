@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+
 	"order-service/internal/entity"
 	"order-service/internal/ports"
 	"order-service/internal/usecase"
@@ -104,7 +105,9 @@ func (s *OrderService) CreateOrder(ctx context.Context, order entity.Order) (ent
 		return entity.Order{}, err
 	}
 
-	s.rmq.PublishToKitchen(ctx, order.Type, order.Priority, body)
+	if err = s.rmq.PublishToKitchen(ctx, order.Type, order.Priority, body); err != nil {
+		return entity.Order{}, err
+	}
 
 	return order, tx.Commit()
 }
