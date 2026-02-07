@@ -14,9 +14,9 @@ type Order struct {
 }
 
 type OrderLogs struct {
-	Status    OrderStatus
-	Timestamp time.Time
-	ChangedBy string
+	Status    OrderStatus `json:"status"`
+	Timestamp time.Time   `json:"timestamp"`
+	ChangedBy string      `json:"changed_by"`
 }
 
 type OrderStatus string
