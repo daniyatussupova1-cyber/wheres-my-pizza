@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+
 	"order-service/internal/entity"
 	"order-service/internal/ports"
 )
@@ -53,8 +54,8 @@ func (p *OrderRepository) SaveOrder(ctx context.Context, tx *sql.Tx, order *enti
 	const op = "infrastructure.postgres.SaveOrder"
 
 	stmt := `
-	INSERT INTO orders (created_at, number, customer_name, type, table_number, delivery_address, total_amount, priority, status)
-	VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+	INSERT INTO orders (created_at, number, customer_name, type, table_number, delivery_address, total_amount, priority, status,processed_by)
+	VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'order-service')
 	RETURNING id;
 	`
 

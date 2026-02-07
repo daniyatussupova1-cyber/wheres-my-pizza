@@ -4,9 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
+
 	"kitchen-service/internal/entity"
 	"kitchen-service/internal/ports"
-	"time"
 )
 
 type OrderRepository struct {
@@ -43,7 +44,7 @@ func (r *OrderRepository) UpdateTakedOrderStatus(ctx context.Context, tx *sql.Tx
         updated_at = $3
     WHERE number = $4
       AND status = 'received'
-      AND processed_by IS NULL
+      AND processed_by = 'order-service'
     RETURNING id
 	`
 
