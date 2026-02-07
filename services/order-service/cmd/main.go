@@ -6,12 +6,13 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
+
 	"order-service/internal/config"
 	"order-service/internal/infrastructure/postgres"
 	"order-service/internal/infrastructure/rabbitmq"
 	"order-service/internal/logger"
 	"order-service/internal/usecase/order"
-	"os"
 
 	httphandler "order-service/internal/handler/http"
 
@@ -54,10 +55,8 @@ func main() {
 	orderRepository := postgres.NewOrderRepository(db)
 	orderNumberRepository := postgres.NewOrderNumberRepository(db)
 
-	// TODO: init service
 	srv := order.New(db, orderRepository, orderNumberRepository, rmq)
 
-	// TODO: write handler
 	hdl := httphandler.New(log, srv)
 
 	addr := fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port)

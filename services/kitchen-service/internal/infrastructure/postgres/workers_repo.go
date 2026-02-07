@@ -19,6 +19,27 @@ func NewWorkerRepository(db *sql.DB) ports.WorkerRepository {
 	return &WorkerRepository{DB: db}
 }
 
+func (r *WorkerRepository) SetOffline(ctx context.Context, workerName string) error {
+	_, err := r.DB.ExecContext(ctx, `
+		update workers
+		set status = 'offline'
+		where name = $1
+	`, workerName)
+	return err
+}
+
+func (r *WorkerRepository) UpdateHeartbeat(ctx context.Context, workerName string) error {
+	const q = `
+		update workers
+		set last_seen = now(),
+		    status = 'online'		  
+		where name = $1
+	`
+
+	_, err := r.DB.ExecContext(ctx, q, workerName)
+	return err
+}
+
 func (r *WorkerRepository) CheckWorkerName(ctx context.Context, tx *sql.Tx, workerName string) (entity.WorkerStatus, error) {
 	const op = "workerRepository.checkWorkerName"
 

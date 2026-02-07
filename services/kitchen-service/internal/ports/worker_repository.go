@@ -13,4 +13,6 @@ type WorkerRepository interface {
 	RegistrationWorker(ctx context.Context, tx *sql.Tx, w entity.KitchenWorker) error
 	UpdateWorkerOnline(ctx context.Context, tx *sql.Tx, w entity.KitchenWorker) error
 	AddProcessedOrder(ctx context.Context, tx *sql.Tx, workerName string) error
+	UpdateHeartbeat(ctx context.Context, workerName string) error
+	SetOffline(ctx context.Context, workerName string) error
 }
