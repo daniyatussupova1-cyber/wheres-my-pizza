@@ -1,0 +1,15 @@
+env: local
+
+database:
+  host: db
+  port: 5432
+  user: restaurant_user
+  password: restaurant_pass
+  database: restaurant_db
+
+http:
+  host: localhost
+  port: 8080
+  idleTimeout: 60s
+  readTimeout: 4s
+  writeTimeout: 10s
