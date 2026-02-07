@@ -3,7 +3,6 @@ package httphandler
 import (
 	"log/slog"
 	"net/http"
-
 	"tracking-service/internal/usecase"
 )
 

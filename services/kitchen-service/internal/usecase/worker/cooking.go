@@ -24,6 +24,7 @@ func (w *KitchenWorkerService) Cooking(ctx context.Context, worker entity.Kitche
 	w.CookSimulation(order.Type)
 
 	order.NewStatus = entity.OrderStatusReady
+	order.OldStatus = entity.OrderStatusCooking
 
 	orderId, err := w.Orepo.UpdateReadyOrderStatus(ctx, tx, worker.Name, order.Number, order.NewStatus)
 	if err != nil {

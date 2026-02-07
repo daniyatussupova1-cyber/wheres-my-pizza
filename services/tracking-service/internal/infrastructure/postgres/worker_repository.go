@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-
 	"tracking-service/internal/entity"
 	"tracking-service/internal/ports"
 )

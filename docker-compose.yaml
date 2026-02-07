@@ -85,6 +85,15 @@ services:
       CONFIG_PATH: /app/config/tracking-service.yaml
     ports:
       - "3002:3002"
+
+  notification-service:
+    build:
+      context: ./services/notification-service
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      CONFIG_PATH: /app/config/notification-service.yaml
     
 volumes:
   pgdata:
