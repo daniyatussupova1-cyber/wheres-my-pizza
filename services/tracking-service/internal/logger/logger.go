@@ -6,19 +6,52 @@ import (
 )
 
 const (
-	local = "local"
-	dev   = "dev"
+	Local = "local"
+	Dev   = "dev"
+	Prod  = "prod"
 )
 
 func SetupLogger(env string) *slog.Logger {
-	var log *slog.Logger
-	switch env {
-	case local:
-		log = slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	case dev:
-		log = slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelDebug}))
-		// case "prod":
-		// 	log = slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	opts := &slog.HandlerOptions{
+		Level: slog.LevelDebug,
+
+		// Переименование стандартных полей
+		ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {
+			switch a.Key {
+			case slog.TimeKey:
+				a.Key = "timestamp"
+			case slog.MessageKey:
+				a.Key = "message"
+			case slog.LevelKey:
+				a.Key = "level"
+			}
+			return a
+		},
 	}
+
+	var handler slog.Handler
+
+	switch env {
+	case Local:
+		handler = slog.NewTextHandler(os.Stdout, opts)
+
+	case Dev:
+		handler = slog.NewJSONHandler(os.Stdout, opts)
+
+	case Prod:
+		opts.Level = slog.LevelInfo
+		handler = slog.NewJSONHandler(os.Stdout, opts)
+
+	default:
+		handler = slog.NewJSONHandler(os.Stdout, opts)
+	}
+
+	// Глобальные поля (service + hostname)
+	log := slog.New(handler).With(
+		slog.String("service", "tracking-service"),
+		slog.String("hostname", "tracking-service"),
+		slog.String("request_id", "startup-001"),
+	)
+
 	return log
 }

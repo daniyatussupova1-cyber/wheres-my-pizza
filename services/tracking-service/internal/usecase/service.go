@@ -2,7 +2,6 @@ package usecase
 
 import (
 	"context"
-
 	"tracking-service/internal/entity"
 )
 

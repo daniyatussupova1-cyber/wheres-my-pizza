@@ -2,7 +2,6 @@ package ports
 
 import (
 	"context"
-
 	"tracking-service/internal/entity"
 )
 

@@ -8,14 +8,17 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-
+	"os/signal"
+	"syscall"
+	"time"
 	"tracking-service/internal/config"
-	httphandler "tracking-service/internal/handler/http"
 	"tracking-service/internal/infrastructure/postgres"
 	"tracking-service/internal/logger"
 	"tracking-service/internal/usecase"
 	"tracking-service/internal/usecase/order"
 	"tracking-service/internal/usecase/worker"
+
+	httphandler "tracking-service/internal/handler/http"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
@@ -47,11 +50,11 @@ func main() {
 		os.Exit(1)
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	baseCtx, stop := context.WithCancel(context.Background())
+	defer stop()
 
-	if err = db.PingContext(ctx); err != nil {
-		log.Error("failed connect to db", slog.Any("action", "db_connection_failed"), slog.Any("error", err))
+	if err := db.PingContext(baseCtx); err != nil {
+		log.Error("db ping failed", slog.Any("error", err))
 		os.Exit(1)
 	}
 
@@ -75,13 +78,33 @@ func main() {
 		ReadTimeout:  cfg.ReadTimeout,
 	}
 
-	// TODO: add gracefull shutdown
-	log.Info("server started", slog.Any("port", cfg.Server.Port), slog.Any("action", "service_started"))
-	err = server.ListenAndServe()
-	if err != nil {
-		log.Error("server error", slog.Any("error", err))
+	go func() {
+		log.Info("server started", slog.Any("port", cfg.Server.Port))
+
+		if e := server.ListenAndServe(); e != nil && e != http.ErrServerClosed {
+			log.Error("server error", slog.Any("error", e))
+		}
+	}()
+
+	shutdown := make(chan os.Signal, 1)
+	signal.Notify(shutdown, syscall.SIGINT, syscall.SIGTERM)
+	defer signal.Stop(shutdown)
+
+	<-shutdown
+	log.Info("shutdown signal received")
+
+	stop() // остановка фоновых процессов
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		log.Error("shutdown error", slog.Any("error", err))
 	}
 
-	// log.Debug("succses", slog.Any("workers", workers))
-	// log.Debug("succses", slog.Any("history", history))
+	if err := db.Close(); err != nil {
+		log.Error("db close error", slog.Any("error", err))
+	}
+
+	log.Info("server exited cleanly")
 }

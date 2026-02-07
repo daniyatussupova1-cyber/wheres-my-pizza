@@ -1,0 +1,9 @@
+# Environment
+env: dev
+
+# RabbitMQ Configuration
+rabbitmq:
+  host: rabbitmq
+  port: 5672
+  user: guest
+  password: guest

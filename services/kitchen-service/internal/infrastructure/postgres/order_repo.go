@@ -4,10 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"time"
-
 	"kitchen-service/internal/entity"
 	"kitchen-service/internal/ports"
+	"time"
 )
 
 type OrderRepository struct {
