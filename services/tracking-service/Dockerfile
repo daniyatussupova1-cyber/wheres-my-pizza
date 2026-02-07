@@ -14,4 +14,4 @@ COPY --from=builder /app/app .
 COPY --from=builder /app/config ./config
 
 EXPOSE 3002
-ENTRYPOINT ["./app"]
+ENTRYPOINT ["./app", "--mode=tracking-service"]

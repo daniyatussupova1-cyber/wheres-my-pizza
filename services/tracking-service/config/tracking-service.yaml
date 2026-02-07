@@ -8,8 +8,8 @@ database:
   database: restaurant_db
 
 http:
-  host: localhost
-  port: 8080
+  host: 0.0.0.0
+  port: 3002
   idleTimeout: 60s
   readTimeout: 4s
   writeTimeout: 10s
