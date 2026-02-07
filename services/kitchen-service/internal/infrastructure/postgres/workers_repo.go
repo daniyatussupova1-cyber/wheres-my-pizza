@@ -5,10 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"time"
-
 	"kitchen-service/internal/entity"
 	"kitchen-service/internal/ports"
+	"time"
 )
 
 type WorkerRepository struct {

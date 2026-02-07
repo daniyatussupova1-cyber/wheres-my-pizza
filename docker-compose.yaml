@@ -74,6 +74,17 @@ services:
         condition: service_completed_successfully
     environment:
       CONFIG_PATH: /app/config/kitchen-service.yaml
+
+  tracking-service:
+    build:
+      context: ./services/tracking-service
+    depends_on:
+      db:
+       condition: service_healthy
+    environment:
+      CONFIG_PATH: /app/config/tracking-service.yaml
+    ports:
+      - "3002:3002"
     
 volumes:
   pgdata:

@@ -2,10 +2,9 @@ package usecase
 
 import (
 	"context"
+	"kitchen-service/internal/entity"
 	"log/slog"
 	"time"
-
-	"kitchen-service/internal/entity"
 )
 
 type Service interface {

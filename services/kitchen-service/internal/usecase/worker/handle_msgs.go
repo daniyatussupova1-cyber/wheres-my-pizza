@@ -3,9 +3,8 @@ package worker
 import (
 	"context"
 	"fmt"
-	"strings"
-
 	"kitchen-service/internal/entity"
+	"strings"
 )
 
 func (w *KitchenWorkerService) HandleMessage(ctx context.Context, worker entity.KitchenWorker, order entity.Order) error {

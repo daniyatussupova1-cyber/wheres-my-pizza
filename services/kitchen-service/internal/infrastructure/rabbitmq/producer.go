@@ -3,9 +3,8 @@ package rabbitmq
 import (
 	"context"
 	"fmt"
-	"sync"
-
 	"kitchen-service/internal/ports"
+	"sync"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 )
