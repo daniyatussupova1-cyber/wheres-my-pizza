@@ -7,6 +7,10 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"os/signal"
+	"sync"
+	"syscall"
+	"time"
 
 	"kitchen-service/internal/config"
 	"kitchen-service/internal/consumer"
@@ -56,7 +60,7 @@ func main() {
 
 	db, err := sql.Open("pgx", dsn)
 	if err != nil {
-		log.Error("faield connect to db", slog.Any("action", "db_connection_failed"), slog.Any("error", err))
+		log.Error("failed connect to db", slog.Any("action", "db_connection_failed"), slog.Any("error", err))
 		os.Exit(1)
 	}
 	if err := db.PingContext(ctx); err != nil {
@@ -71,19 +75,19 @@ func main() {
 	)
 	conn, err := amqp.Dial(url)
 	if err != nil {
-		log.Error("field connect to rabbitmq", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
+		log.Error("failed connect to rabbitmq", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
 		os.Exit(1)
 	}
 
-	produserCh, err := conn.Channel()
+	producerCh, err := conn.Channel()
 	if err != nil {
 		conn.Close()
-		log.Error("field to create produser channel", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
+		log.Error("failed to create produser channel", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
 	}
 
-	producer, err := rabbitmq.New(conn, produserCh)
+	producer, err := rabbitmq.New(conn, producerCh)
 	if err != nil {
-		log.Error("field to create producer", slog.Any("error", err))
+		log.Error("failed to create producer", slog.Any("error", err))
 		os.Exit(1)
 	}
 
@@ -96,27 +100,87 @@ func main() {
 	worker := entity.NewWorker(*workerName, *orderType)
 
 	if err = service.WorkerRegistration(ctx, worker); err != nil {
-		log.Error("registration faield", slog.Any("action", "worker_registration_failed"), slog.Any("error", err))
+		log.Error("registration failed", slog.Any("action", "worker_registration_failed"), slog.Any("error", err))
 		os.Exit(1)
 	}
+	log.Info("worker registration", slog.Any("action", "worker_registered"))
+
+	wg := sync.WaitGroup{}
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		service.HeartBeat(ctx, log, time.Second*time.Duration(*heartBeat), worker.Name)
+	}()
 
 	consumerCh, err := conn.Channel()
 	if err != nil {
 		conn.Close()
-		log.Error("field to create consumer channel", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
+		log.Error("failed to create consumer channel", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
 	}
 
 	consumer, err := consumer.New(log, service, url, *prefetch, conn, consumerCh)
 	if err != nil {
-		log.Error("field to create consumer", slog.Any("error", err))
+		log.Error("failed to create consumer", slog.Any("error", err))
 		os.Exit(1)
 	}
 	log.Info("connected to rabbitmq", slog.Any("action", "rabbitmq_connected"))
 
-	if err = consumer.ListenMessage(ctx, &worker); err != nil {
-		log.Error(err.Error(), slog.Any("action", "message_processing_failed"), slog.Any("error", err))
-		os.Exit(1)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		if err = consumer.ListenMessage(ctx, &worker); err != nil {
+			log.Error(err.Error(), slog.Any("action", "message_processing_failed"), slog.Any("error", err))
+			cancel()
+		}
+	}()
+
+	shutdown := make(chan os.Signal, 1)
+	signal.Notify(shutdown, syscall.SIGINT, syscall.SIGTERM)
+
+	<-shutdown
+	log.Info("shutdown signal received", slog.Any("action", "graceful_shutdown"))
+
+	cancel()
+
+	consumerTag := "kitchen-worker-" + worker.Name
+	if err := consumer.Stop(consumerTag); err != nil {
+		log.Warn("consumer cancel", slog.Any("err", err))
 	}
 
-	log.Info("Worker started")
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		log.Warn("forced shutdown")
+	}
+
+	offCtx, cancelOff := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancelOff()
+	if err := workerRepository.SetOffline(offCtx, *workerName); err != nil {
+		log.Error("failed to set offline", slog.Any("error", err))
+	}
+
+	// закрываем rabbit
+	if err = consumerCh.Close(); err != nil {
+		log.Error("consumer channel close error")
+	}
+	if err = producerCh.Close(); err != nil {
+		log.Error("producer channel close error")
+	}
+	if err = conn.Close(); err != nil {
+		log.Error("rabbitmq connection channel close error")
+	}
+
+	// закрываем db
+	if err = db.Close(); err != nil {
+		log.Error("database connection close error")
+	}
+
+	log.Info("worker stopped")
 }

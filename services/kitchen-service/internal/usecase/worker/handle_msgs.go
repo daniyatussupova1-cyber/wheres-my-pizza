@@ -19,6 +19,7 @@ func (w *KitchenWorkerService) HandleMessage(ctx context.Context, worker entity.
 	if err := w.Cooking(ctx, worker, order); err != nil {
 		return err
 	}
+
 	return nil
 }
 

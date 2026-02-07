@@ -21,7 +21,7 @@ type Consumer struct {
 
 	log *slog.Logger
 
-	conn  *amqp.Connection
+	// conn  *amqp.Connection
 	ch    *amqp.Channel
 	queue amqp.Queue
 
@@ -74,7 +74,7 @@ func (c *Consumer) connect(conn *amqp.Connection, ch *amqp.Channel) error {
 		nil,
 	); err != nil {
 		ch.Close()
-		conn.Close()
+
 		return fmt.Errorf("%s: %w", op, err)
 	}
 
@@ -88,7 +88,7 @@ func (c *Consumer) connect(conn *amqp.Connection, ch *amqp.Channel) error {
 	)
 	if err != nil {
 		ch.Close()
-		conn.Close()
+
 		return fmt.Errorf("%s: %w", op, err)
 	}
 
@@ -100,12 +100,12 @@ func (c *Consumer) connect(conn *amqp.Connection, ch *amqp.Channel) error {
 		nil,
 	); err != nil {
 		ch.Close()
-		conn.Close()
+
 		return fmt.Errorf("%s: %w", op, err)
 	}
 
 	c.mu.Lock()
-	c.conn = conn
+	// c.conn = conn
 	c.ch = ch
 	c.queue = queue
 	// c.closeCh = make(chan *amqp.Error, 1)
@@ -116,19 +116,27 @@ func (c *Consumer) connect(conn *amqp.Connection, ch *amqp.Channel) error {
 	return nil
 }
 
-// func (c *Consumer) reconnect() {
-// 	for {
-// 		for {
-// 			if err := c.connect(); err != nil {
-// 				c.log.Error("reconnect failed:", slog.Any("error", err))
-// 				time.Sleep(5 * time.Second)
-// 				continue
-// 			}
-// 			c.log.Info("rabbitmq reconnected")
-// 			break
-// 		}
-// 	}
-// }
+//	func (c *Consumer) reconnect() {
+//		for {
+//			for {
+//				if err := c.connect(); err != nil {
+//					c.log.Error("reconnect failed:", slog.Any("error", err))
+//					time.Sleep(5 * time.Second)
+//					continue
+//				}
+//				c.log.Info("rabbitmq reconnected")
+//				break
+//			}
+//		}
+//	}
+func (c *Consumer) Stop(consumerTag string) error {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if c.ch != nil {
+		return c.ch.Cancel(consumerTag, false)
+	}
+	return nil
+}
 
 func (c *Consumer) ListenMessage(ctx context.Context, worker *entity.KitchenWorker) error {
 	const op = "consumer.ListenMessage"
@@ -138,10 +146,12 @@ func (c *Consumer) ListenMessage(ctx context.Context, worker *entity.KitchenWork
 	if ch == nil {
 		return fmt.Errorf("rabbitmq channel not ready")
 	}
+	consumerTag := "kitchen-worker-" + worker.Name
+
 	msgs, err := ch.ConsumeWithContext(
 		ctx,
 		c.queue.Name,
-		"",
+		consumerTag,
 		false,
 		false,
 		false,
@@ -152,57 +162,53 @@ func (c *Consumer) ListenMessage(ctx context.Context, worker *entity.KitchenWork
 		return fmt.Errorf("%s: %w", op, err)
 	}
 
+	var wg sync.WaitGroup
 	for {
 		select {
 		case <-ctx.Done():
-			c.log.Info("Worker shutting down")
-
-			return c.Close()
-
-		// case err := <-c.closeCh:
-		// 	if err != nil {
-		// 		c.log.Error("rabbitmq connection closed", slog.Any("error", err))
-		// 	}
-		// 	return c.Close()
+			c.log.Info("shutting down, waiting inflight")
+			wg.Wait()
+			return nil
 
 		case msg, ok := <-msgs:
 			if !ok {
-				c.log.Error("rabbitmq connection closed")
-				return c.Close()
+				wg.Wait()
+				return nil
 			}
 
-			if err := c.handleMessage(ctx, msg, worker); err != nil {
-				c.log.Error("handle message error", slog.Any("error", err))
+			wg.Add(1)
 
-				if err := msg.Nack(false, true); err != nil {
-					return fmt.Errorf("%s: %w", op, err)
+			go func(m amqp.Delivery) {
+				defer wg.Done()
+
+				c.log.Debug("get order", slog.Any("action", "order_processing_started"))
+
+				if err := c.handleMessage(ctx, m, worker); err != nil {
+					c.log.Error("handle message error", slog.Any("action", "message_processing_failed"))
+					_ = m.Nack(false, true)
+					return
 				}
 
-				continue
-			}
-
-			if err := msg.Ack(false); err != nil {
-				return fmt.Errorf("%s: %w", op, err)
-			}
-
+				_ = m.Ack(false)
+			}(msg)
 		}
 	}
 }
 
-func (c *Consumer) Close() error {
-	const op = "consumer.Close"
-	if c.ch != nil {
-		if err := c.ch.Close(); err != nil {
-			return fmt.Errorf("%s: %w", op, err)
-		}
-	}
-	if c.conn != nil {
-		if err := c.conn.Close(); err != nil {
-			return fmt.Errorf("%s: %w", op, err)
-		}
-	}
-	return nil
-}
+// func (c *Consumer) Close() error {
+// 	const op = "consumer.Close"
+// 	if c.ch != nil {
+// 		if err := c.ch.Close(); err != nil {
+// 			return fmt.Errorf("%s: %w", op, err)
+// 		}
+// 	}
+// 	if c.conn != nil {
+// 		if err := c.conn.Close(); err != nil {
+// 			return fmt.Errorf("%s: %w", op, err)
+// 		}
+// 	}
+// 	return nil
+// }
 
 func (c *Consumer) handleMessage(ctx context.Context, msg amqp.Delivery, worker *entity.KitchenWorker) error {
 	var dto DTO
@@ -218,6 +224,7 @@ func (c *Consumer) handleMessage(ctx context.Context, msg amqp.Delivery, worker 
 		return err
 	}
 
+	c.log.Debug("order completed", slog.Any("action", "order_completed"))
 	return nil
 }
 
