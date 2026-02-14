@@ -4,13 +4,17 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"log/slog"
 	"order-service/internal/entity"
 	"order-service/internal/ports"
 	"order-service/internal/usecase"
+	"time"
 )
 
 type OrderService struct {
 	db *sql.DB
+
+	log *slog.Logger
 
 	OrderRepo    ports.OrderRepository
 	OrderNumRepo ports.OrderNumberGenerate
@@ -18,9 +22,10 @@ type OrderService struct {
 	rmq ports.Producer
 }
 
-func New(db *sql.DB, OrderRepo ports.OrderRepository, orderNumRepo ports.OrderNumberGenerate, rmq ports.Producer) usecase.Service {
+func New(db *sql.DB, log *slog.Logger, OrderRepo ports.OrderRepository, orderNumRepo ports.OrderNumberGenerate, rmq ports.Producer) usecase.Service {
 	return &OrderService{
 		db:           db,
+		log:          log,
 		OrderRepo:    OrderRepo,
 		OrderNumRepo: orderNumRepo,
 		rmq:          rmq,
@@ -97,6 +102,10 @@ func (s *OrderService) CreateOrder(ctx context.Context, order entity.Order) (ent
 		return entity.Order{}, err
 	}
 
+	if err = tx.Commit(); err != nil {
+		return entity.Order{}, err
+	}
+
 	msg := orderToMessage(order)
 
 	body, err := json.Marshal(msg)
@@ -104,11 +113,19 @@ func (s *OrderService) CreateOrder(ctx context.Context, order entity.Order) (ent
 		return entity.Order{}, err
 	}
 
-	if err = s.rmq.PublishToKitchen(ctx, order.Type, order.Priority, body); err != nil {
-		return entity.Order{}, err
+	for i := 0; i < 3; i++ {
+		if err := s.rmq.PublishToKitchen(ctx, order.Type, order.Priority, body); err == nil {
+			break
+		}
+		s.log.Error("failed to publish order to kitchen", slog.Any("error", err))
+		time.Sleep(100 * time.Millisecond)
 	}
 
-	return order, tx.Commit()
+	// if err = s.rmq.PublishToKitchen(ctx, order.Type, order.Priority, body); err != nil {
+	// 	return entity.Order{}, err
+	// }
+
+	return order, nil
 }
 
 type MesseageToRmq struct {

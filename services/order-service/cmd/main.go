@@ -45,6 +45,9 @@ func main() {
 		log.Error("init storage error", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
 		os.Exit(1)
 	}
+	db.SetMaxOpenConns(100)
+	db.SetMaxIdleConns(50)
+	db.SetConnMaxLifetime(5 * time.Minute)
 	if err := db.Ping(); err != nil {
 		log.Error("db ping failed", slog.Any("error", err))
 		os.Exit(1)
@@ -64,7 +67,7 @@ func main() {
 	orderRepository := postgres.NewOrderRepository(db)
 	orderNumberRepository := postgres.NewOrderNumberRepository(db)
 
-	srv := order.New(db, orderRepository, orderNumberRepository, rmq)
+	srv := order.New(db, log, orderRepository, orderNumberRepository, rmq)
 
 	hdl := httphandler.New(log, srv)
 
