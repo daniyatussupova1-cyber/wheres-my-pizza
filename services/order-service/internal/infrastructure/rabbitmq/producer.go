@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"order-service/internal/entity"
 	"order-service/internal/ports"
 	"sync"
 	"time"
@@ -122,7 +121,7 @@ func (p *Producer) Close() error {
 	return nil
 }
 
-func (p *Producer) PublishToKitchen(ctx context.Context, order_type entity.OrderType, priority int, body []byte) error {
+func (p *Producer) PublishToKitchen(ctx context.Context, routingKey string, body []byte) error {
 	const op = "infrastructure.rabbitmq.PublishToNotify"
 	p.mu.RLock()
 	ch := p.ch
@@ -134,7 +133,7 @@ func (p *Producer) PublishToKitchen(ctx context.Context, order_type entity.Order
 	if err := ch.PublishWithContext(
 		ctx,
 		exchangeName,
-		fmt.Sprintf("kitchen.%s.%d", order_type, priority),
+		routingKey,
 		false,
 		false,
 		amqp.Publishing{

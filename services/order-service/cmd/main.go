@@ -12,6 +12,7 @@ import (
 	"order-service/internal/infrastructure/rabbitmq"
 	"order-service/internal/logger"
 	"order-service/internal/usecase/order"
+	"order-service/internal/usecase/outbox"
 	"os"
 	"os/signal"
 	"syscall"
@@ -45,8 +46,8 @@ func main() {
 		log.Error("init storage error", slog.Attr{Key: "error", Value: slog.StringValue(err.Error())})
 		os.Exit(1)
 	}
-	db.SetMaxOpenConns(100)
-	db.SetMaxIdleConns(50)
+	db.SetMaxOpenConns(200)
+	db.SetMaxIdleConns(100)
 	db.SetConnMaxLifetime(5 * time.Minute)
 	if err := db.Ping(); err != nil {
 		log.Error("db ping failed", slog.Any("error", err))
@@ -66,10 +67,12 @@ func main() {
 
 	orderRepository := postgres.NewOrderRepository(db)
 	orderNumberRepository := postgres.NewOrderNumberRepository(db)
+	outboxRepository := postgres.NewOutboxRepository(db)
 
-	srv := order.New(db, log, orderRepository, orderNumberRepository, rmq)
+	orderService := order.New(db, log, orderRepository, orderNumberRepository, outboxRepository, rmq)
+	outboxService := outbox.NewOutboxService(db, outboxRepository, rmq, log)
 
-	hdl := httphandler.New(log, srv)
+	hdl := httphandler.New(log, orderService)
 
 	addr := fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port)
 	server := http.Server{
@@ -79,6 +82,9 @@ func main() {
 		WriteTimeout: cfg.WriteTimeout,
 		ReadTimeout:  cfg.ReadTimeout,
 	}
+
+	outboxCtx, outboxCancel := context.WithCancel(context.Background())
+	go outboxService.OutboxWorker(outboxCtx)
 
 	go func() {
 		log.Info("server started", slog.Any("port", cfg.Server.Port), slog.Any("action", "service_started"))
@@ -92,6 +98,8 @@ func main() {
 
 	<-shutdown
 	log.Info("shutdown signal received")
+
+	outboxCancel()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
