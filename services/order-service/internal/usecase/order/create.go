@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"order-service/internal/entity"
 	"order-service/internal/ports"
@@ -18,16 +19,18 @@ type OrderService struct {
 
 	OrderRepo    ports.OrderRepository
 	OrderNumRepo ports.OrderNumberGenerate
+	OutboxRepo   ports.OutboxRepository
 
 	rmq ports.Producer
 }
 
-func New(db *sql.DB, log *slog.Logger, OrderRepo ports.OrderRepository, orderNumRepo ports.OrderNumberGenerate, rmq ports.Producer) usecase.Service {
+func New(db *sql.DB, log *slog.Logger, OrderRepo ports.OrderRepository, orderNumRepo ports.OrderNumberGenerate, outboxRepo ports.OutboxRepository, rmq ports.Producer) usecase.OrderService {
 	return &OrderService{
 		db:           db,
 		log:          log,
 		OrderRepo:    OrderRepo,
 		OrderNumRepo: orderNumRepo,
+		OutboxRepo:   outboxRepo,
 		rmq:          rmq,
 	}
 }
@@ -102,10 +105,6 @@ func (s *OrderService) CreateOrder(ctx context.Context, order entity.Order) (ent
 		return entity.Order{}, err
 	}
 
-	if err = tx.Commit(); err != nil {
-		return entity.Order{}, err
-	}
-
 	msg := orderToMessage(order)
 
 	body, err := json.Marshal(msg)
@@ -113,19 +112,35 @@ func (s *OrderService) CreateOrder(ctx context.Context, order entity.Order) (ent
 		return entity.Order{}, err
 	}
 
+	evt := entity.OuboxEvent{
+		EventType:  "order.created",
+		RoutingKey: fmt.Sprintf("kitchen.%s.%d", order.Type, order.Priority),
+		Payload:    body,
+	}
+
+	if err = s.OutboxRepo.InsertOutboxEvent(ctx, tx, evt); err != nil {
+		return entity.Order{}, err
+	}
+
+	// go s.PublishToKitchenWithRetry(ctx, order.Type, order.Priority, body)
+
+	// if err = s.rmq.PublishToKitchen(ctx, order.Type, order.Priority, body); err != nil {
+	// 	return entity.Order{}, err
+	// }
+
+	return order, tx.Commit()
+}
+
+func (s *OrderService) PublishToKitchenWithRetry(ctx context.Context, routingKey string, body []byte) {
 	for i := 0; i < 3; i++ {
-		if err := s.rmq.PublishToKitchen(ctx, order.Type, order.Priority, body); err == nil {
+		err := s.rmq.PublishToKitchen(ctx, routingKey, body)
+		if err == nil {
 			break
 		}
 		s.log.Error("failed to publish order to kitchen", slog.Any("error", err))
 		time.Sleep(100 * time.Millisecond)
 	}
 
-	// if err = s.rmq.PublishToKitchen(ctx, order.Type, order.Priority, body); err != nil {
-	// 	return entity.Order{}, err
-	// }
-
-	return order, nil
 }
 
 type MesseageToRmq struct {

@@ -12,10 +12,10 @@ import (
 
 type Handler struct {
 	log *slog.Logger
-	srv usecase.Service
+	srv usecase.OrderService
 }
 
-func New(log *slog.Logger, srv usecase.Service) Handler {
+func New(log *slog.Logger, srv usecase.OrderService) Handler {
 	return Handler{
 		log: log,
 		srv: srv,
